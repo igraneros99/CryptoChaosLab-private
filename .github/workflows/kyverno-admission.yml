@@ -28,15 +28,17 @@ jobs:
           kubectl get crd clusterpolicies.kyverno.io
 
       - name: Apply Kyverno policies
-        run: kubectl wait --for=condition=ready pod -l app.kubernetes.io/component=admission-controller -n kyverno --timeout=120s
+        run: |
+          kubectl wait --for=condition=ready pod -l app.kubernetes.io/component=admission-controller -n kyverno --timeout=120s
           for i in $(seq 1 12); do
             if kubectl get endpoints kyverno-svc -n kyverno -o jsonpath='{.subsets[0].addresses[0].ip}' 2>/dev/null | grep -q .; then
-              kubectl apply -f gitops/policies/kyverno/ && break
+              kubectl apply -f gitops/policies/kyverno/ && exit 0
             fi
             echo "Waiting for kyverno-svc webhook ($i/12)..."
             sleep 5
           done
-
+          echo "ERROR: timed out waiting for kyverno-svc webhook endpoints"
+          exit 1
       - name: Run Kyverno admission assertions
         env:
           CONTEXT: kind-${{ env.CLUSTER_NAME }}
