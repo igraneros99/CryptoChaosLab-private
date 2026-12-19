@@ -6,7 +6,7 @@
   Gate: `bash -n scripts/test_kyverno_admission.sh && ls scripts/test_kyverno_admission.sh`
 - [x] **V8-T3** — `.github/workflows/kyverno-admission.yml` (`workflow_dispatch`: ephemeral `kind` + Kyverno Helm install + apply `gitops/policies/kyverno/*.yaml` + run `scripts/test_kyverno_admission.sh`). Push to `feat/v8-zero-mock`, trigger, and watch until green.
   Gate: `gh run list --workflow=kyverno-admission.yml --branch feat/v8-zero-mock --limit 1 --json conclusion -q '.[0].conclusion' | grep -q success`
-- [ ] **V8-T4** — Argo Rollouts canary & rollback drill script (`scripts/rollout_drill.sh`: verify `Rollout` Healthy, patch canary update, observe progression, verify rollback/abort restores healthy baseline).
+- [x] **V8-T4** — Argo Rollouts canary & rollback drill script (`scripts/rollout_drill.sh`: verify `Rollout` Healthy, patch canary update, observe progression, verify rollback/abort restores healthy baseline).
   Gate: `bash -n scripts/rollout_drill.sh`
 - [ ] **V8-T5** — `.github/workflows/rollout-drill.yml` (`workflow_dispatch`: ephemeral `kind` + Argo Rollouts + Helm install + run `bash scripts/rollout_drill.sh`). Push to `feat/v8-zero-mock`, trigger, and watch until green.
   Gate: `gh run list --workflow=rollout-drill.yml --branch feat/v8-zero-mock --limit 1 --json conclusion -q '.[0].conclusion' | grep -q success`
