@@ -2,7 +2,7 @@
 
 - [x] **V8-T1** — Zero-Trust NetworkPolicy (`charts/crypto-ledger/templates/networkpolicy.yaml` + `networkPolicy.enabled: true` in `charts/crypto-ledger/values.yaml`: default-deny ingress/egress with explicit allow rules for API, Relay, Worker, DB/PgBouncer, Redis, Anvil, Tempo, DNS 53, and Prometheus).
   Gate: `helm lint charts/crypto-ledger && helm template crypto-ledger charts/crypto-ledger | grep -q "kind: NetworkPolicy"`
-- [ ] **V8-T2** — Real Kyverno admission test script (`scripts/test_kyverno_admission.sh` + bad pod fixtures for root, `privileged: true`, missing `readOnlyRootFilesystem` asserting API server denial, plus 1 compliant pod fixture asserting allow).
+- [x] **V8-T2** — Real Kyverno admission test script (`scripts/test_kyverno_admission.sh` + bad pod fixtures for root, `privileged: true`, missing `readOnlyRootFilesystem` asserting API server denial, plus 1 compliant pod fixture asserting allow).
   Gate: `bash -n scripts/test_kyverno_admission.sh && ls scripts/test_kyverno_admission.sh`
 - [ ] **V8-T3** — `.github/workflows/kyverno-admission.yml` (`workflow_dispatch`: ephemeral `kind` + Kyverno Helm install + apply `gitops/policies/kyverno/*.yaml` + run `scripts/test_kyverno_admission.sh`). Push to `feat/v8-zero-mock`, trigger, and watch until green.
   Gate: `gh run list --workflow=kyverno-admission.yml --branch feat/v8-zero-mock --limit 1 --json conclusion -q '.[0].conclusion' | grep -q success`
