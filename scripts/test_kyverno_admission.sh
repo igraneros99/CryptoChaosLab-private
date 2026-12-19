@@ -18,9 +18,10 @@ if ! kubectl --context "$CONTEXT" get crd clusterpolicies.kyverno.io >/dev/null 
   exit 1
 fi
 
-kubectl --context "$CONTEXT" create namespace "$NAMESPACE" \
-  --labels=app.kubernetes.io/part-of=crypto-ledger --dry-run=client -o yaml \
+kubectl --context "$CONTEXT" create namespace "$NAMESPACE" --dry-run=client -o yaml \
   | kubectl --context "$CONTEXT" apply -f - >/dev/null
+kubectl --context "$CONTEXT" label namespace "$NAMESPACE" \
+  app.kubernetes.io/part-of=crypto-ledger --overwrite >/dev/null
 
 assert_denied() {
   local file="$1"
