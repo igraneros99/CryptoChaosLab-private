@@ -18,16 +18,30 @@ if ! kubectl --context "$CONTEXT" get crd clusterpolicies.kyverno.io >/dev/null 
   exit 1
 fi
 
+echo ">> Waiting for Kyverno ClusterPolicies to be Ready..."
+kubectl --context "$CONTEXT" wait --for=condition=ready clusterpolicy --all --timeout=60s || true
+
+echo ">> Kyverno ClusterPolicies status:"
+kubectl --context "$CONTEXT" get clusterpolicies -o wide || true
+
+echo ">> Kyverno ValidatingWebhookConfigurations:"
+kubectl --context "$CONTEXT" get validatingwebhookconfiguration | grep -i kyverno || true
+
 kubectl --context "$CONTEXT" create namespace "$NAMESPACE" --dry-run=client -o yaml \
   | kubectl --context "$CONTEXT" apply -f - >/dev/null
 kubectl --context "$CONTEXT" label namespace "$NAMESPACE" \
   app.kubernetes.io/part-of=crypto-ledger --overwrite >/dev/null
 
+# Small settle window for webhook registration
+sleep 5
+
 assert_denied() {
   local file="$1"
   echo ">> $file: expecting API server denial"
-  if kubectl --context "$CONTEXT" apply --dry-run=server -f "$file" -n "$NAMESPACE" >/dev/null 2>&1; then
+  local out
+  if out=$(kubectl --context "$CONTEXT" apply --dry-run=server -f "$file" -n "$NAMESPACE" 2>&1); then
     echo "FAIL: $file was allowed but expected denial (missing Kyverno policy?)."
+    echo "   output: $out"
     FAILED=$((FAILED+1))
   else
     echo "PASS: $file denied by admission."
@@ -37,10 +51,12 @@ assert_denied() {
 assert_allowed() {
   local file="$1"
   echo ">> $file: expecting allow"
-  if kubectl --context "$CONTEXT" apply --dry-run=server -f "$file" -n "$NAMESPACE" >/dev/null 2>&1; then
+  local out
+  if out=$(kubectl --context "$CONTEXT" apply --dry-run=server -f "$file" -n "$NAMESPACE" 2>&1); then
     echo "PASS: $file allowed."
   else
     echo "FAIL: $file denied but expected allow."
+    echo "   output: $out"
     FAILED=$((FAILED+1))
   fi
 }
