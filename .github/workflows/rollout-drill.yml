@@ -1,0 +1,69 @@
+name: Rollout Drill
+
+on:
+  workflow_dispatch:
+
+env:
+  CLUSTER_NAME: rollout-drill
+  NAMESPACE: cryptochaoslab
+
+jobs:
+  rollout-drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up kind
+        uses: helm/kind-action@v1.10.0
+        with:
+          cluster_name: ${{ env.CLUSTER_NAME }}
+          wait: 120s
+
+      - name: Install Argo Rollouts controller
+        run: |
+          kubectl create namespace argo-rollouts --dry-run=client -o yaml | kubectl apply -f -
+          kubectl apply --server-side --force-conflicts -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/latest/download/install.yaml
+          kubectl -n argo-rollouts rollout status deployment/argo-rollouts --timeout=180s
+
+      - name: Build and load api/worker images
+        run: |
+          docker build --target api -t cryptochaoslab/api:v7.0.0 -f app/Dockerfile .
+          docker build --target worker -t cryptochaoslab/worker:v7.0.0 -f app/Dockerfile .
+          kind load docker-image cryptochaoslab/api:v7.0.0 --name ${{ env.CLUSTER_NAME }}
+          kind load docker-image cryptochaoslab/worker:v7.0.0 --name ${{ env.CLUSTER_NAME }}
+
+      - name: Create app secret
+        run: |
+          kubectl create namespace ${{ env.NAMESPACE }} --dry-run=client -o yaml | kubectl apply -f -
+          kubectl -n ${{ env.NAMESPACE }} create secret generic crypto-ledger-app \
+            --from-literal=azure-storage-account-key=devstoreaccount1 \
+            --from-literal=database-url=postgresql://ledger:ledger@crypto-ledger-pgbouncer:5432/ledger \
+            --from-literal=grafana-admin-password=admin \
+            --from-literal=jwt-secret=ephemeral-rollout-drill-secret-change-me \
+            --from-literal=postgres-password=ledger \
+            --from-literal=redis-password=redis \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Install crypto-ledger via Helm
+        run: |
+          helm install crypto-ledger charts/crypto-ledger \
+            --namespace ${{ env.NAMESPACE }} \
+            --set sealedSecret.enabled=false \
+            --set keda.enabled=false
+
+      - name: Wait for Rollout baseline Healthy
+        run: |
+          kubectl wait --for=condition=Healthy rollout/crypto-ledger-api -n ${{ env.NAMESPACE }} --timeout=20m
+
+      - name: Run rollout drill
+        env:
+          CONTEXT: kind-${{ env.CLUSTER_NAME }}
+          NAMESPACE: ${{ env.NAMESPACE }}
+          WAIT_HEALTHY: 1200s
+          WAIT_DRILL: 1200s
+        run: bash scripts/rollout_drill.sh
+
+      - name: Cleanup
+        if: always()
+        run: kind delete cluster --name ${{ env.CLUSTER_NAME }} || true
