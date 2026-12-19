@@ -36,7 +36,7 @@ jobs:
       - name: Create app secret
         run: |
           kubectl create namespace ${{ env.NAMESPACE }} --dry-run=client -o yaml | kubectl apply -f -
-          kubectl -n ${{ env.NAMESPACE }} create secret generic crypto-ledger-app \
+          kubectl -n ${{ env.NAMESPACE }} create secret generic crypto-ledger-crypto-ledger-app \
             --from-literal=azure-storage-account-key=devstoreaccount1 \
             --from-literal=database-url=postgresql://ledger:ledger@crypto-ledger-pgbouncer:5432/ledger \
             --from-literal=grafana-admin-password=admin \
