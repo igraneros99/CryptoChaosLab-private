@@ -10,7 +10,7 @@ env:
 jobs:
   rollout-drill:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -56,6 +56,13 @@ jobs:
       - name: Wait for Rollout baseline Healthy
         run: |
           kubectl wait --for=condition=Healthy rollout/crypto-ledger-api -n ${{ env.NAMESPACE }} --timeout=4m
+
+      - name: Install kubectl-argo-rollouts plugin
+        run: |
+          curl -sSLO https://github.com/argoproj/argo-rollouts/releases/latest/download/kubectl-argo-rollouts-linux-amd64
+          chmod +x kubectl-argo-rollouts-linux-amd64
+          sudo mv kubectl-argo-rollouts-linux-amd64 /usr/local/bin/kubectl-argo-rollouts
+          kubectl argo rollouts version
 
       - name: Run rollout drill
         env:
