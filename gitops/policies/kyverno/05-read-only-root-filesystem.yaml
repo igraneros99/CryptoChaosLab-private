@@ -3,7 +3,7 @@ kind: ClusterPolicy
 metadata:
   name: require-read-only-root-filesystem
   annotations:
-    description: Containers must set securityContext.readOnlyRootFilesystem: true.
+    description: "Containers must set securityContext.readOnlyRootFilesystem: true."
 spec:
   validationFailureAction: Enforce
   rules:

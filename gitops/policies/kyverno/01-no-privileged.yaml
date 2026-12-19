@@ -11,8 +11,7 @@ spec:
       match:
         resources:
           kinds: ["Pod"]
-        namespace:
-          selector:
+          namespaceSelector:
             matchLabels:
               app.kubernetes.io/part-of: crypto-ledger
       validate:
@@ -20,5 +19,5 @@ spec:
         pattern:
           spec:
             containers:
-              - securityContext:
-                  privileged: "false"
+              - =(securityContext):
+                  =(privileged): false
