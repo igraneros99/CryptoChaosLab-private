@@ -1,6 +1,6 @@
 # v8.0.0 Tasks — Zero-Mock / Live Infrastructure Proof
 
-- [ ] **V8-T1** — Zero-Trust NetworkPolicy (`charts/crypto-ledger/templates/networkpolicy.yaml` + `networkPolicy.enabled: true` in `charts/crypto-ledger/values.yaml`: default-deny ingress/egress with explicit allow rules for API, Relay, Worker, DB/PgBouncer, Redis, Anvil, Tempo, DNS 53, and Prometheus).
+- [x] **V8-T1** — Zero-Trust NetworkPolicy (`charts/crypto-ledger/templates/networkpolicy.yaml` + `networkPolicy.enabled: true` in `charts/crypto-ledger/values.yaml`: default-deny ingress/egress with explicit allow rules for API, Relay, Worker, DB/PgBouncer, Redis, Anvil, Tempo, DNS 53, and Prometheus).
   Gate: `helm lint charts/crypto-ledger && helm template crypto-ledger charts/crypto-ledger | grep -q "kind: NetworkPolicy"`
 - [ ] **V8-T2** — Real Kyverno admission test script (`scripts/test_kyverno_admission.sh` + bad pod fixtures for root, `privileged: true`, missing `readOnlyRootFilesystem` asserting API server denial, plus 1 compliant pod fixture asserting allow).
   Gate: `bash -n scripts/test_kyverno_admission.sh && ls scripts/test_kyverno_admission.sh`
