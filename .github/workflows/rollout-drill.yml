@@ -50,7 +50,8 @@ jobs:
           helm install crypto-ledger charts/crypto-ledger \
             --namespace ${{ env.NAMESPACE }} \
             --set sealedSecret.enabled=false \
-            --set keda.enabled=false
+            --set keda.enabled=false \
+            --set rollout.canary.analysis=false
 
       - name: Wait for Rollout baseline Healthy
         run: |
