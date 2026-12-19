@@ -1,14 +1,15 @@
 #!/bin/bash
 set -u
 
-MAX_ITERATIONS=${1:-10}
+MAX_ITERATIONS=${1:-8}
 TASK_TIMEOUT=2400
 REPORT_FILE=".ai/MORNING_REPORT.md"
 
 cd ~/CryptoChaosLab || exit 1
 git init -q 2>/dev/null || true
+CURRENT_BRANCH=$(git branch --show-current)
 
-echo "# Night Shift Execution Report — $(date)" > "$REPORT_FILE"
+echo "# Night Shift Execution Report — $(date) (branch: $CURRENT_BRANCH)" > "$REPORT_FILE"
 echo "" >> "$REPORT_FILE"
 
 for ((i=1; i<=MAX_ITERATIONS; i++)); do
@@ -23,7 +24,7 @@ for ((i=1; i<=MAX_ITERATIONS; i++)); do
   START_TS=$(date +%s)
 
   opencode run --agent builder \
-    "Read .ai/STATE.md, .ai/SPEC.md, and .ai/TASKS.md. Implement ONLY the first unchecked task: '$NEXT_TASK'. Do NOT spawn subagents; execute all commands and edits directly. Run its verification gate until exit code 0, then mark it [x] in .ai/TASKS.md." &
+    "Read .ai/STATE.md, .ai/SPEC.md, and .ai/TASKS.md. Current branch is '$CURRENT_BRANCH'. Implement ONLY the first unchecked task: '$NEXT_TASK'. Do NOT spawn subagents; execute all commands and edits directly. If the task triggers a GitHub Actions workflow, commit and push your changes to '$CURRENT_BRANCH' first, run 'gh workflow run ... --ref $CURRENT_BRANCH', and watch it with 'gh run watch <id> --exit-status' until green. Run the task's verification gate until exit code 0, then mark it [x] in .ai/TASKS.md." &
   OPENCODE_PID=$!
 
   COMPLETED=0
@@ -56,7 +57,8 @@ for ((i=1; i<=MAX_ITERATIONS; i++)); do
   if [ $COMPLETED -eq 1 ]; then
     timeout 60 opencode run --agent context-keeper \
       "Compress .ai/STATE.md based on the completed task '$NEXT_TASK' and .ai/TASKS.md. Do NOT spawn subagents." >/dev/null 2>&1 || true
-    git add -A && git commit -m "feat: complete task $i" >/dev/null 2>&1 || true
+    git add -A && git commit -m "feat(v8): complete task $i" >/dev/null 2>&1 || true
+    git push origin "$CURRENT_BRANCH" >/dev/null 2>&1 || echo "hook: git push failed"
     # Conditional image-refresh hook: roll out app/chart changes before next task
     CHANGED_FILES=$(git diff-tree --no-commit-id --name-only -r HEAD 2>/dev/null || true)
     if echo "$CHANGED_FILES" | grep -qE '^app/'; then
@@ -84,7 +86,7 @@ for ((i=1; i<=MAX_ITERATIONS; i++)); do
   else
     echo "- [FAIL/TIMEOUT code=${EXIT_CODE:-124}] (${ELAPSED}s) $NEXT_TASK — Reverting uncommitted changes." >> "$REPORT_FILE"
     git checkout -- . 2>/dev/null || true
-    git clean -fd -e .venv/ -e infra/terraform.tfstate* -e infra/k8s/.terraform* -e "*sealed-secrets*key*.yaml" -e "*sealed-secrets*key*.yaml" 2>/dev/null || true
+    git clean -fd -e .venv/ -e .ai/MORNING_REPORT.md -e infra/terraform.tfstate* -e infra/k8s/.terraform* -e "*sealed-secrets*key*.yaml" 2>/dev/null || true
     break
   fi
 done

@@ -1,14 +1,18 @@
-# v7.0.0 Tasks — Offensive SecOps & GameDay
+# v8.0.0 Tasks — Zero-Mock / Live Infrastructure Proof
 
-- [x] **V7-T1** — Offensive SecOps ("Blackhat QA") suite (`tests/secops/test_blackhat_suite.py`: JWT confusion `alg:none`/`RS256->HS256`, replay attacks, cross-tenant IDOR, malformed payload fuzzing).
-  Gate: `.venv/bin/pytest tests/secops/test_blackhat_suite.py -q`
-- [x] **V7-T2** — Extreme concurrency spike (`tests/functional/test_100_spike.py` + `chaos/k6_spike.js`: 100 concurrent identical requests against same balance/nonce, zero double-spend, `SUM(amount) == 0`).
-  Gate: `.venv/bin/pytest tests/functional/test_100_spike.py -q`
-- [x] **V7-T3** — Kyverno / OPA Gatekeeper + Cosign image-verification policies (`gitops/policies/` + negative manifest test fixtures + validation script `scripts/check_policies.py`).
-  Gate: `python3 scripts/check_policies.py`
-- [x] **V7-T4** — Authenticated OWASP ZAP scan wrapper (`chaos/zap_scan.sh`) + OpenAPI security assertions + `.github/workflows/gameday.yml` (`workflow_dispatch`).
-  Gate: `bash -n chaos/zap_scan.sh && .venv/bin/ruff check .`
-- [x] **V7-T5** — Automated GameDay orchestrator (`scripts/gameday.py`, `make gameday`) producing Resilience Scorecard (`chaos/out/gameday_scorecard.json` & `.md`: RTO, RPO, error rate, `SUM(amount) == 0`, `onchain_drift == 0`).
-  Gate: `python3 scripts/gameday.py --dry-run`
-- [x] **V7-T6** — Full gates (`make test-all && make test-fuzz && .venv/bin/ruff check . && helm lint charts/crypto-ledger`), `.github/workflows/ci.yml` sync, `README.md` / `ARCHITECTURE_GUIDE.md` update for v7.0.0.
-  Gate: `make test-all`
+- [ ] **V8-T1** — Zero-Trust NetworkPolicy (`charts/crypto-ledger/templates/networkpolicy.yaml` + `networkPolicy.enabled: true` in `charts/crypto-ledger/values.yaml`: default-deny ingress/egress with explicit allow rules for API, Relay, Worker, DB/PgBouncer, Redis, Anvil, Tempo, DNS 53, and Prometheus).
+  Gate: `helm lint charts/crypto-ledger && helm template crypto-ledger charts/crypto-ledger | grep -q "kind: NetworkPolicy"`
+- [ ] **V8-T2** — Real Kyverno admission test script (`scripts/test_kyverno_admission.sh` + bad pod fixtures for root, `privileged: true`, missing `readOnlyRootFilesystem` asserting API server denial, plus 1 compliant pod fixture asserting allow).
+  Gate: `bash -n scripts/test_kyverno_admission.sh && ls scripts/test_kyverno_admission.sh`
+- [ ] **V8-T3** — `.github/workflows/kyverno-admission.yml` (`workflow_dispatch`: ephemeral `kind` + Kyverno Helm install + apply `gitops/policies/kyverno/*.yaml` + run `scripts/test_kyverno_admission.sh`). Push to `feat/v8-zero-mock`, trigger, and watch until green.
+  Gate: `gh run list --workflow=kyverno-admission.yml --branch feat/v8-zero-mock --limit 1 --json conclusion -q '.[0].conclusion' | grep -q success`
+- [ ] **V8-T4** — Argo Rollouts canary & rollback drill script (`scripts/rollout_drill.sh`: verify `Rollout` Healthy, patch canary update, observe progression, verify rollback/abort restores healthy baseline).
+  Gate: `bash -n scripts/rollout_drill.sh`
+- [ ] **V8-T5** — `.github/workflows/rollout-drill.yml` (`workflow_dispatch`: ephemeral `kind` + Argo Rollouts + Helm install + run `bash scripts/rollout_drill.sh`). Push to `feat/v8-zero-mock`, trigger, and watch until green.
+  Gate: `gh run list --workflow=rollout-drill.yml --branch feat/v8-zero-mock --limit 1 --json conclusion -q '.[0].conclusion' | grep -q success`
+- [ ] **V8-T6** — Parameterized `.github/workflows/infra-drills.yml` (`workflow_dispatch` input `drill`: `evm-reorg` | `sealed-secrets` | `chaos` running `chaos/evm_reorg_drill.py`, `kubeseal` real decrypt test, and `scripts/k8s_chaos_suite.py` + `k6` with MTTR/RTO output under `chaos/out/`). Push and verify `evm-reorg`, `sealed-secrets`, and `chaos` runs all green.
+  Gate: `test -f .github/workflows/infra-drills.yml && gh run list --workflow=infra-drills.yml --branch feat/v8-zero-mock --limit 1 --json conclusion -q '.[0].conclusion' | grep -q success`
+- [ ] **V8-T7** — Live GameDay workflow `.github/workflows/gameday-live.yml` (`workflow_dispatch`: ephemeral `kind` + port-forwarded API + `python3 scripts/gameday.py` WITHOUT `--dry-run`, uploading `chaos/out/gameday_scorecard.json`). Push, trigger, and watch until green.
+  Gate: `gh run list --workflow=gameday-live.yml --branch feat/v8-zero-mock --limit 1 --json conclusion -q '.[0].conclusion' | grep -q success`
+- [ ] **V8-T8** — Final audit summary `V8_AUDIT_REPORT.md` listing every v8 workflow name, run ID, and green conclusion, plus honest `README.md` update for v8.0.0.
+  Gate: `test -f V8_AUDIT_REPORT.md && ruff check . && helm lint charts/crypto-ledger`
