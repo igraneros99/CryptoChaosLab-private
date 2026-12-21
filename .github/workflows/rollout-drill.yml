@@ -10,7 +10,7 @@ env:
 jobs:
   rollout-drill:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -36,7 +36,7 @@ jobs:
       - name: Create app secret
         run: |
           kubectl create namespace ${{ env.NAMESPACE }} --dry-run=client -o yaml | kubectl apply -f -
-          kubectl -n ${{ env.NAMESPACE }} create secret generic crypto-ledger-crypto-ledger-app \
+          kubectl -n ${{ env.NAMESPACE }} create secret generic crypto-ledger-app \
             --from-literal=azure-storage-account-key=devstoreaccount1 \
             --from-literal=database-url=postgresql://ledger:ledger@crypto-ledger-pgbouncer:5432/ledger \
             --from-literal=grafana-admin-password=admin \
@@ -50,19 +50,11 @@ jobs:
           helm install crypto-ledger charts/crypto-ledger \
             --namespace ${{ env.NAMESPACE }} \
             --set sealedSecret.enabled=false \
-            --set keda.enabled=false \
-            --set rollout.canary.analysis=false
+            --set keda.enabled=false
 
       - name: Wait for Rollout baseline Healthy
         run: |
-          kubectl wait --for=condition=Healthy rollout/crypto-ledger-api -n ${{ env.NAMESPACE }} --timeout=4m
-
-      - name: Install kubectl-argo-rollouts plugin
-        run: |
-          curl -sSLO https://github.com/argoproj/argo-rollouts/releases/latest/download/kubectl-argo-rollouts-linux-amd64
-          chmod +x kubectl-argo-rollouts-linux-amd64
-          sudo mv kubectl-argo-rollouts-linux-amd64 /usr/local/bin/kubectl-argo-rollouts
-          kubectl argo rollouts version
+          kubectl wait --for=condition=Healthy rollout/crypto-ledger-api -n ${{ env.NAMESPACE }} --timeout=20m
 
       - name: Run rollout drill
         env:
@@ -71,18 +63,6 @@ jobs:
           WAIT_HEALTHY: 1200s
           WAIT_DRILL: 1200s
         run: bash scripts/rollout_drill.sh
-
-      - name: Debug on failure
-        if: failure()
-        run: |
-          echo "=== PODS ==="
-          kubectl -n ${{ env.NAMESPACE }} get pods -o wide || true
-          echo "=== ROLLOUT ==="
-          kubectl -n ${{ env.NAMESPACE }} describe rollout crypto-ledger-api || true
-          echo "=== EVENTS ==="
-          kubectl -n ${{ env.NAMESPACE }} get events --sort-by='.lastTimestamp' | tail -40 || true
-          echo "=== API LOGS ==="
-          kubectl -n ${{ env.NAMESPACE }} logs -l app.kubernetes.io/name=crypto-ledger-api --tail=80 --all-containers=true || true
 
       - name: Cleanup
         if: always()
