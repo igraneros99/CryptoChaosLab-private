@@ -23,7 +23,21 @@ jobs:
           python-version: '3.12'
       - run: pip install -r app/requirements.txt -r requirements-dev.txt ruff pytest
       - run: ruff check .
-      - run: pytest tests/unit tests/secops/test_blackhat_suite.py tests/test_onchain.py tests/test_reconcile.py -q
+      - run: pytest tests/unit tests/tenant tests/fuzz tests/secops/test_blackhat_suite.py tests/test_onchain.py tests/test_reconcile.py tests/bdd -q
+
+  ui-playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r app/requirements.txt -r requirements-dev.txt
+      - run: playwright install --with-deps chromium
+      - run: pytest tests/ui -q --tb=short
 
   helm-lint:
     runs-on: ubuntu-latest
