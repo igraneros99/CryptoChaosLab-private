@@ -18,7 +18,6 @@ def test_models_have_tenant_id_column():
 
 
 def test_default_tenant_in_claims(monkeypatch):
-    import os
     monkeypatch.setenv("JWT_SECRET", SECRET)
     from app.main import get_current_tenant
     token = make_token()
@@ -26,7 +25,6 @@ def test_default_tenant_in_claims(monkeypatch):
 
 
 def test_tenant_claim_overrides_default(monkeypatch):
-    import os
     monkeypatch.setenv("JWT_SECRET", SECRET)
     from app.main import get_current_tenant
     token = make_token(tenant="acme")

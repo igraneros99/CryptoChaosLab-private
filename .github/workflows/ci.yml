@@ -37,6 +37,16 @@ jobs:
           python-version: '3.12'
       - run: pip install -r app/requirements.txt -r requirements-dev.txt
       - run: playwright install --with-deps chromium
+      - name: Start API server
+        run: |
+          uvicorn app.main:app --host 127.0.0.1 --port 8088 > /tmp/uvicorn.log 2>&1 &
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8088/health/ready || true)
+            echo "poll $i: $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 2
+          done
+          echo "API did not become ready"; cat /tmp/uvicorn.log; exit 1
       - run: pytest tests/ui -q --tb=short
 
   helm-lint:
