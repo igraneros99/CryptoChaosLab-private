@@ -61,10 +61,11 @@ jobs:
       - name: Install kubeseal
         if: inputs.drill == 'sealed-secrets'
         run: |
-          curl -sSLO https://github.com/bitnami-labs/sealed-secrets/releases/latest/download/kubeseal-linux-amd64
-          chmod +x kubeseal-linux-amd64
-          sudo mv kubeseal-linux-amd64 /usr/local/bin/kubeseal
-          kubeseal --help || true
+          KUBESEAL_VERSION=0.41.2
+          curl -fsSL "https://github.com/bitnami-labs/sealed-secrets/releases/download/v${KUBESEAL_VERSION}/kubeseal-${KUBESEAL_VERSION}-linux-amd64.tar.gz" -o /tmp/kubeseal.tar.gz
+          tar -xzf /tmp/kubeseal.tar.gz -C /tmp kubeseal
+          sudo install -m 755 /tmp/kubeseal /usr/local/bin/kubeseal
+          kubeseal --version
 
       - name: Real kubeseal decrypt test
         if: inputs.drill == 'sealed-secrets'
