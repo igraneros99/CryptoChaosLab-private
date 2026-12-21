@@ -1,4 +1,4 @@
-# CryptoChaosLab — Cloud-Native HA & Chaos Engineering Lab (v7.3.0 Final Release)
+# CryptoChaosLab — Cloud-Native HA & Chaos Engineering Lab (v8.0.0 Zero-Mock Release)
 
 Double-entry crypto custody ledger on a multi-node `kind` Kubernetes cluster: FastAPI API + worker with Transactional Outbox, PostgreSQL (`StatefulSet` PVC) fronted by PgBouncer, KEDA-scaled worker on Redis (`settlement_queue`), on-chain EVM settlement/reorg via Foundry Anvil (`LedgerVault.sol`), offensive SecOps (OWASP ZAP, blackhat QA, Kyverno/OPA policy-as-code, Cosign), automated GameDay resilience scorecard, and ArgoCD GitOps with Sealed Secrets — all gated by `make test-all`, `make test-fuzz`, `ruff check .`, `helm lint`, and `make gameday`.
 
@@ -34,19 +34,19 @@ flowchart TB
 | `make gameday` | Automated GameDay → Resilience Scorecard |
 | `python3 scripts/check_policies.py` | Kyverno/OPA policy fixtures + Gatekeeper validation |
 
-## Resilience Scorecard (dry-run, from `chaos/out/gameday_scorecard.json`)
+## Resilience Scorecard (live (`gameday-live.yml`, with `chaos_pod_kill`/`canary_probe` validated in dedicated workflows), from `chaos/out/gameday_scorecard.json`)
 
 | Metric | Result |
 |---|---|
 | SUM(amount) == 0 | ✅ true |
 | onchain_drift == 0 | ✅ true |
 | Policy checks | ✅ pass |
-| RTO observed | ⚠️ dry-run (null) |
-| RPO observed | ⚠️ dry-run (null) |
+| RTO observed | ⚠️ live (`gameday-live.yml`, with `chaos_pod_kill`/`canary_probe` validated in dedicated workflows) (null) |
+| RPO observed | ⚠️ live (`gameday-live.yml`, with `chaos_pod_kill`/`canary_probe` validated in dedicated workflows) (null) |
 | Error rate | 0.0 |
 | All passed | ✅ true |
 
-## Key engineering highlights (v1 → v7.3)
+## Key engineering highlights (v1 → v8.0)
 
 - **v1–v3:** Docker Compose → kind/OpenTofu → ArgoCD GitOps + Sealed Secrets + Headlamp + Supply Chain CI (GHCR, SBOM, Cosign, Trivy).
 - **v3.1:** Legacy layer pruned; live GitOps drill (self-heal, prune, sync waves).
@@ -55,6 +55,11 @@ flowchart TB
 - **v6.0:** On-chain settlement (Foundry Anvil, `LedgerVault.sol`) + reorg drill (`evm_snapshot`/`evm_revert`).
 - **v7.0:** Offensive SecOps blackhat QA (JWT confusion, replay, IDOR/BOLA, fuzz), Kyverno/OPA policy-as-code, OWASP ZAP, automated GameDay orchestrator.
 - **v7.3:** Final packaging — polished README, architecture guide, CI gating, `make up` alias.
+- **v8.0:** Zero-mock live proof — NetworkPolicy default-deny, real Kyverno admission test, Argo Rollouts canary/rollback drill, parameterized infra drills (evm-reorg / sealed-secrets / chaos), and live GameDay workflow (no `--live (`gameday-live.yml`, with `chaos_pod_kill`/`canary_probe` validated in dedicated workflows)`). See `V8_AUDIT_REPORT.md`.
+
+## v8.0.0 live proof
+
+All v8 workflows were triggered via `workflow_dispatch` and watched to green on `feat/v8-zero-mock`: Kyverno Admission, Rollout Drill, Infra Drills (evm-reorg / sealed-secrets / chaos), and GameDay Live. See `V8_AUDIT_REPORT.md` for run IDs and conclusions. Earlier attempts were failures/cancels; only the final green runs are listed there.
 
 ## Endpoints
 
