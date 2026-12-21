@@ -175,7 +175,8 @@ jobs:
           PROM_URL: http://127.0.0.1:30900
           JWT_SECRET: ephemeral-chaos-drill-secret-change-me-0123456789abcdef
         run: |
-          pip install jwt -q 2>/dev/null || pip install pyjwt -q
+          pip uninstall -y jwt -q 2>/dev/null || true
+          pip install pyjwt -q
           # monkeypatch context via env (suite hardcodes kind-cryptochaoslab; override via sed)
           sed -i "s/CTX = \"kind-cryptochaoslab\"/CTX = os.environ.get(\"CTX\", \"kind-cryptochaoslab\")/" scripts/k8s_chaos_suite.py
           CTX="$CONTEXT" python3 scripts/k8s_chaos_suite.py
