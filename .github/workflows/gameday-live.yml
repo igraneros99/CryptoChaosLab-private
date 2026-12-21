@@ -63,7 +63,7 @@ jobs:
           pip install -r app/requirements.txt -r requirements-dev.txt
 
           echo "Waiting for rollout/crypto-ledger-api to become Healthy..."
-          kubectl -n ${{ env.NAMESPACE }} wait --for=condition=Healthy rollout/crypto-ledger-api --timeout=180s
+          kubectl -n ${{ env.NAMESPACE }} wait --for=condition=Healthy rollout/crypto-ledger-api --timeout=300s
 
           kubectl port-forward svc/crypto-ledger-api 8088:8000 -n ${{ env.NAMESPACE }} > /tmp/pf-api.log 2>&1 &
           PF_API=$!
@@ -92,6 +92,12 @@ jobs:
         with:
           name: gameday-scorecard
           path: chaos/out/gameday_scorecard.json
+
+      - name: Debug on failure
+        if: failure()
+        run: |
+          kubectl -n ${{ env.NAMESPACE }} get pods -o wide || true
+          kubectl -n ${{ env.NAMESPACE }} describe rollout crypto-ledger-api | tail -40 || true
 
       - name: Cleanup
         if: always()
