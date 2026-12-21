@@ -53,19 +53,6 @@ jobs:
             --set sealedSecret.enabled=false \
             --set keda.enabled=false
 
-      - name: Port-forward API and Postgres
-        run: |
-          kubectl port-forward svc/crypto-ledger-api 8088:8000 -n ${{ env.NAMESPACE }} > /tmp/pf-api.log 2>&1 &
-          kubectl port-forward svc/crypto-ledger-postgres 5432:5432 -n ${{ env.NAMESPACE }} > /tmp/pf-pg.log 2>&1 &
-          echo $! > /tmp/pf.pid
-          for i in $(seq 1 120); do
-            if curl -fsS http://127.0.0.1:8088/health/live > /dev/null; then
-              echo "API is up"; exit 0
-            fi
-            sleep 5
-          done
-          echo "API failed to start" >&2; exit 1
-
       - name: Run live GameDay
         env:
           API_BASE_URL: http://127.0.0.1:8088
@@ -74,7 +61,30 @@ jobs:
           DATABASE_URL: postgresql://ledger:ledger@127.0.0.1:5432/ledger
         run: |
           pip install -r app/requirements.txt -r requirements-dev.txt
-          python3 scripts/gameday.py
+
+          echo "Waiting for rollout/crypto-ledger-api to become Healthy..."
+          kubectl -n ${{ env.NAMESPACE }} wait --for=condition=Healthy rollout/crypto-ledger-api --timeout=180s
+
+          kubectl port-forward svc/crypto-ledger-api 8088:8000 -n ${{ env.NAMESPACE }} > /tmp/pf-api.log 2>&1 &
+          PF_API=$!
+          kubectl port-forward svc/crypto-ledger-postgres 5432:5432 -n ${{ env.NAMESPACE }} > /tmp/pf-pg.log 2>&1 &
+          PF_PG=$!
+          trap 'kill $PF_API $PF_PG 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8088/health/live >/dev/null 2>&1; then
+              echo "API port-forward ready on attempt $i"
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "API port-forward failed:"
+              cat /tmp/pf-api.log || true
+              exit 1
+            fi
+            sleep 2
+          done
+
+          timeout 300 python3 -u scripts/gameday.py
 
       - name: Upload scorecard
         if: always()
