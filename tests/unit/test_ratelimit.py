@@ -85,7 +85,8 @@ def test_headers_on_response(client):
     assert r.status_code == 200
 
 
-def test_rate_limit_headers_and_429(client):
+def test_rate_limit_headers_and_429(client, monkeypatch):
+    monkeypatch.setattr(time, "time", lambda: 1_700_000_000.0)
     # /v1/accounts list isn't a route; use a 401/403-ish endpoint via /health? no.
     # Use /v1/accounts with an invalid token to still hit middleware.
     headers = _hdrs("acme")
@@ -97,7 +98,8 @@ def test_rate_limit_headers_and_429(client):
     assert r3.headers["Retry-After"]
 
 
-def test_rate_limit_tenant_isolation(client):
+def test_rate_limit_tenant_isolation(client, monkeypatch):
+    monkeypatch.setattr(time, "time", lambda: 1_700_000_000.0)
     client.post("/v1/accounts", json={"owner_id": "alice"}, headers=_hdrs("acme"))
     client.post("/v1/accounts", json={"owner_id": "alice"}, headers=_hdrs("acme"))
     # acme exhausted

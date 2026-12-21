@@ -40,12 +40,15 @@ done
 K wait --for=condition=Healthy "rollout/$ROLLOUT" -n "$NAMESPACE" --timeout="$WAIT_DRILL"
 
 echo ">> Aborting/rolling back drill rollout..."
-if K argo rollouts abort "$ROLLOUT" -n "$NAMESPACE" 2>/dev/null; then
-  echo "   used: kubectl argo rollouts abort"
+if command -v kubectl-argo-rollouts >/dev/null 2>&1; then
+  if K argo rollouts abort "$ROLLOUT" -n "$NAMESPACE"; then
+    echo "   used: kubectl argo rollouts abort"
+  else
+    echo "   note: abort returned non-zero (rollout may already be Healthy); checking current status"
+  fi
+  K argo rollouts status "$ROLLOUT" -n "$NAMESPACE" --timeout="$WAIT_HEALTHY" || true
 else
-  K patch rollout "$ROLLOUT" -n "$NAMESPACE" --type=merge \
-    -p '{"spec":{"paused":true}}' >/dev/null
-  echo "   used: spec.paused=true (argo plugin not available)"
+  echo "   warn: kubectl-argo-rollouts plugin not found in PATH"
 fi
 
 # Ensure healthy baseline after abort/rollback
