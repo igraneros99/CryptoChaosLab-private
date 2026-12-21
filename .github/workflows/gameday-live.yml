@@ -55,7 +55,7 @@ jobs:
 
       - name: Wait for API readiness
         run: |
-          kubectl wait --for=condition=available deployment/crypto-ledger-api -n ${{ env.NAMESPACE }} --timeout=20m
+          kubectl wait --for=condition=Healthy rollout/crypto-ledger-api -n ${{ env.NAMESPACE }} --timeout=20m
 
       - name: Port-forward API and Postgres
         run: |
