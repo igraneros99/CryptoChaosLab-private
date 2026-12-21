@@ -171,7 +171,7 @@ jobs:
           pip install pyjwt -q
           # monkeypatch context via env (suite hardcodes kind-cryptochaoslab; override via sed)
           echo "Waiting for crypto-ledger-api pods to become Ready..."
-          kubectl --context "kind-${{ env.CLUSTER_NAME }}" -n "${{ env.NAMESPACE }}" wait --for=condition=Ready pod -l app=crypto-ledger-api --timeout=180s
+          kubectl --context "kind-${{ env.CLUSTER_NAME }}" -n "${{ env.NAMESPACE }}" wait --for=condition=Healthy rollout/crypto-ledger-api --timeout=180s
           kubectl --context "kind-${{ env.CLUSTER_NAME }}" port-forward -n "${{ env.NAMESPACE }}" svc/crypto-ledger-api 8088:8000 > /tmp/pf-api.log 2>&1 &
           PF_API=$!
           kubectl --context "kind-${{ env.CLUSTER_NAME }}" port-forward -n "${{ env.NAMESPACE }}" svc/crypto-ledger-prometheus 30900:9090 > /tmp/pf-prom.log 2>&1 &
@@ -234,7 +234,7 @@ jobs:
         if: failure()
         run: |
           kubectl -n ${{ env.NAMESPACE }} get pods -o wide || true
-          kubectl -n ${{ env.NAMESPACE }} logs -l app=crypto-ledger-api --tail=40 || true
+          kubectl -n ${{ env.NAMESPACE }} get pods --show-labels || true
           cat chaos/out/metrics.json chaos/out/timeline.json 2>/dev/null || true
 
       - name: Cleanup
