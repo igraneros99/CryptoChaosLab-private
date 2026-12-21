@@ -40,6 +40,12 @@ jobs:
             --from-literal=redis-password=redis \
             --dry-run=client -o yaml | kubectl apply -f -
 
+      - name: Install Argo Rollouts controller
+        run: |
+          kubectl create namespace argo-rollouts --dry-run=client -o yaml | kubectl apply -f -
+          kubectl apply --server-side --force-conflicts -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/latest/download/install.yaml
+          kubectl -n argo-rollouts rollout status deployment/argo-rollouts --timeout=180s
+
       - name: Install crypto-ledger via Helm
         run: |
           helm install crypto-ledger charts/crypto-ledger \
