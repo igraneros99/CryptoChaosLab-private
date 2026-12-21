@@ -22,6 +22,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r app/requirements.txt -r requirements-dev.txt ruff pytest
+      - run: playwright install --with-deps chromium
       - run: ruff check .
       - run: pytest tests/unit tests/tenant tests/fuzz tests/secops/test_blackhat_suite.py tests/test_onchain.py tests/test_reconcile.py tests/bdd -q
 
