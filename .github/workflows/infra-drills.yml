@@ -162,8 +162,8 @@ jobs:
       - name: Install k6
         if: inputs.drill == 'chaos'
         run: |
-          curl -sSfL https://github.com/grafana/k6/releases/latest/download/k6-v1.7.0-linux-amd64.tar.gz -o /tmp/k6.tar.gz || curl -sSfL https://github.com/grafana/k6/releases/download/v1.7.0/k6-v1.7.0-linux-amd64.tar.gz -o /tmp/k6.tar.gz
-          tar -xzf /tmp/k6.tar.gz -C /usr/local/bin k6 2>/dev/null || tar -xzf /tmp/k6.tar.gz -C /usr/local/bin
+          curl -sSfL https://github.com/grafana/k6/releases/download/v1.7.0/k6-v1.7.0-linux-amd64.tar.gz -o /tmp/k6.tar.gz
+          tar -xzf /tmp/k6.tar.gz -C /usr/local/bin --strip-components=1 k6-v1.7.0-linux-amd64/k6
           which k6 && k6 version
 
       - name: Run chaos suite (MTTR/RTO)
