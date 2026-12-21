@@ -1,0 +1,86 @@
+name: GameDay Live
+
+on:
+  workflow_dispatch:
+
+env:
+  CLUSTER_NAME: gameday-live
+  NAMESPACE: cryptochaoslab
+  JWT_SECRET: ephemeral-gameday-live-secret-change-me
+
+jobs:
+  gameday-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up kind
+        uses: helm/kind-action@v1.10.0
+        with:
+          cluster_name: ${{ env.CLUSTER_NAME }}
+          wait: 120s
+
+      - name: Build and load api/worker images
+        run: |
+          docker build --target api -t cryptochaoslab/api:v8.0.0 -f app/Dockerfile .
+          docker build --target worker -t cryptochaoslab/worker:v8.0.0 -f app/Dockerfile .
+          kind load docker-image cryptochaoslab/api:v8.0.0 --name ${{ env.CLUSTER_NAME }}
+          kind load docker-image cryptochaoslab/worker:v8.0.0 --name ${{ env.CLUSTER_NAME }}
+
+      - name: Create app secret
+        run: |
+          kubectl create namespace ${{ env.NAMESPACE }} --dry-run=client -o yaml | kubectl apply -f -
+          kubectl -n ${{ env.NAMESPACE }} create secret generic crypto-ledger-app \
+            --from-literal=azure-storage-account-key=devstoreaccount1 \
+            --from-literal=database-url=postgresql://ledger:ledger@crypto-ledger-pgbouncer:5432/ledger \
+            --from-literal=grafana-admin-password=admin \
+            --from-literal=jwt-secret=${{ env.JWT_SECRET }} \
+            --from-literal=postgres-password=ledger \
+            --from-literal=redis-password=redis \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Install crypto-ledger via Helm
+        run: |
+          helm install crypto-ledger charts/crypto-ledger \
+            --namespace ${{ env.NAMESPACE }} \
+            --set sealedSecret.enabled=false \
+            --set keda.enabled=false
+
+      - name: Wait for API readiness
+        run: |
+          kubectl wait --for=condition=available deployment/crypto-ledger-api -n ${{ env.NAMESPACE }} --timeout=20m
+
+      - name: Port-forward API and Postgres
+        run: |
+          kubectl port-forward svc/crypto-ledger-api 8088:8000 -n ${{ env.NAMESPACE }} > /tmp/pf-api.log 2>&1 &
+          kubectl port-forward svc/crypto-ledger-postgres 5432:5432 -n ${{ env.NAMESPACE }} > /tmp/pf-pg.log 2>&1 &
+          echo $! > /tmp/pf.pid
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8088/health/live > /dev/null; then
+              echo "API is up"; exit 0
+            fi
+            sleep 5
+          done
+          echo "API failed to start" >&2; exit 1
+
+      - name: Run live GameDay
+        env:
+          API_BASE_URL: http://127.0.0.1:8088
+          SECOPS_JWT_SECRET: ${{ env.JWT_SECRET }}
+          JWT_SECRET: ${{ env.JWT_SECRET }}
+          DATABASE_URL: postgresql://ledger:ledger@127.0.0.1:5432/ledger
+        run: |
+          pip install -r app/requirements.txt -r requirements-dev.txt
+          python3 scripts/gameday.py
+
+      - name: Upload scorecard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gameday-scorecard
+          path: chaos/out/gameday_scorecard.json
+
+      - name: Cleanup
+        if: always()
+        run: kind delete cluster --name ${{ env.CLUSTER_NAME }} || true
