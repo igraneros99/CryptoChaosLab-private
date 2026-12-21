@@ -53,16 +53,12 @@ jobs:
             --set sealedSecret.enabled=false \
             --set keda.enabled=false
 
-      - name: Wait for API readiness
-        run: |
-          kubectl wait --for=condition=Ready pod -l app.kubernetes.io/name=crypto-ledger,app.kubernetes.io/component=api -n ${{ env.NAMESPACE }} --timeout=20m
-
       - name: Port-forward API and Postgres
         run: |
           kubectl port-forward svc/crypto-ledger-api 8088:8000 -n ${{ env.NAMESPACE }} > /tmp/pf-api.log 2>&1 &
           kubectl port-forward svc/crypto-ledger-postgres 5432:5432 -n ${{ env.NAMESPACE }} > /tmp/pf-pg.log 2>&1 &
           echo $! > /tmp/pf.pid
-          for i in $(seq 1 60); do
+          for i in $(seq 1 120); do
             if curl -fsS http://127.0.0.1:8088/health/live > /dev/null; then
               echo "API is up"; exit 0
             fi
