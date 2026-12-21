@@ -55,19 +55,17 @@ jobs:
       - name: Install sealed-secrets controller
         if: inputs.drill == 'sealed-secrets'
         run: |
-          kubectl create namespace kube-system --dry-run=client -o yaml | kubectl apply -f -
-          helm repo add sealed-secrets https://charts.bitnami.cloud/bitnami 2>/dev/null || true
-          helm repo update sealed-secrets
-          helm install sealed-secrets sealed-secrets/sealed-secrets --namespace kube-system --wait --timeout 5m
-          kubectl -n kube-system rollout status deploy/sealed-secrets --timeout=120s
+          kubectl apply -f https://github.com/bitnami-labs/sealed-secrets/releases/latest/download/controller.yaml
+          kubectl -n kube-system rollout status deploy/sealed-secrets-controller --timeout=180s
 
       - name: Install kubeseal
         if: inputs.drill == 'sealed-secrets'
         run: |
-          curl -sSLO https://github.com/bitnami-labs/sealed-secrets/releases/latest/download/kubeseal-linux-amd64
-          chmod +x kubeseal-linux-amd64
-          sudo mv kubeseal-linux-amd64 /usr/local/bin/kubeseal
-          kubeseal --help || true
+          KUBESEAL_VERSION=0.41.2
+          curl -fsSL "https://github.com/bitnami-labs/sealed-secrets/releases/download/v${KUBESEAL_VERSION}/kubeseal-${KUBESEAL_VERSION}-linux-amd64.tar.gz" -o /tmp/kubeseal.tar.gz
+          tar -xzf /tmp/kubeseal.tar.gz -C /tmp kubeseal
+          sudo install -m 755 /tmp/kubeseal /usr/local/bin/kubeseal
+          kubeseal --version
 
       - name: Real kubeseal decrypt test
         if: inputs.drill == 'sealed-secrets'
@@ -83,7 +81,7 @@ jobs:
             jwt-secret: ZXBoZW1lcmFsLXNlYWxlZC1kcmlsbC10ZXN0LXZhbHVl
           type: Opaque
           YAML
-          kubeseal --namespace ${{ env.NAMESPACE }} --controller-name sealed-secrets --controller-namespace kube-system --format yaml < /tmp/test-secret.yaml > /tmp/sealed-test.yaml
+          kubeseal --namespace ${{ env.NAMESPACE }} --controller-name sealed-secrets-controller --controller-namespace kube-system --format yaml < /tmp/test-secret.yaml > /tmp/sealed-test.yaml
           kubectl apply -f /tmp/sealed-test.yaml
           # wait for controller to decrypt the SealedSecret
           for i in $(seq 1 60); do
@@ -104,11 +102,19 @@ jobs:
           cluster_name: ${{ env.CLUSTER_NAME }}
           wait: 120s
 
+      - name: Install Argo Rollouts controller
+        if: inputs.drill == 'chaos'
+        run: |
+          kubectl create namespace argo-rollouts --dry-run=client -o yaml | kubectl apply -f -
+          kubectl apply --server-side --force-conflicts -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/latest/download/install.yaml
+          kubectl -n argo-rollouts rollout status deployment/argo-rollouts --timeout=180s
+
       - name: Install Chaos Mesh
         if: inputs.drill == 'chaos'
         run: |
-          kubectl create namespace chaos-mesh --dry-run=client -o yaml | kubectl apply -f -
-          kubectl apply -f https://github.com/wagslane/chaos-mesh/releases/latest/download/chaos-mesh.yaml 2>/dev/null || true
+          helm repo add chaos-mesh https://charts.chaos-mesh.org 2>/dev/null || true
+          helm repo update chaos-mesh
+          helm install chaos-mesh chaos-mesh/chaos-mesh --namespace chaos-mesh --create-namespace --wait --timeout 5m
 
       - name: Build and load images
         if: inputs.drill == 'chaos'
@@ -146,19 +152,11 @@ jobs:
         run: |
           kubectl --context kind-${{ env.CLUSTER_NAME }} get pods -n chaos-mesh --no-headers || true
 
-      - name: Port-forward API and Prometheus
-        if: inputs.drill == 'chaos'
-        run: |
-          nohup kubectl --context kind-${{ env.CLUSTER_NAME }} port-forward -n ${{ env.NAMESPACE }} svc/crypto-ledger-api 8088:8000 > /tmp/pf-api.log 2>&1 &
-          nohup kubectl --context kind-${{ env.CLUSTER_NAME }} port-forward -n ${{ env.NAMESPACE }} svc/crypto-ledger-prometheus 30900:9090 > /tmp/pf-prom.log 2>&1 &
-          sleep 10
-          curl -s http://127.0.0.1:8088/healthz || curl -s http://127.0.0.1:8088/health || curl -s http://127.0.0.1:8088/ | head -c 200 || true
-
       - name: Install k6
         if: inputs.drill == 'chaos'
         run: |
-          curl -sSfL https://github.com/grafana/k6/releases/latest/download/k6-v1.7.0-linux-amd64.tar.gz -o /tmp/k6.tar.gz || curl -sSfL https://github.com/grafana/k6/releases/download/v1.7.0/k6-v1.7.0-linux-amd64.tar.gz -o /tmp/k6.tar.gz
-          tar -xzf /tmp/k6.tar.gz -C /usr/local/bin k6 2>/dev/null || tar -xzf /tmp/k6.tar.gz -C /usr/local/bin
+          curl -sSfL https://github.com/grafana/k6/releases/download/v1.7.0/k6-v1.7.0-linux-amd64.tar.gz -o /tmp/k6.tar.gz
+          tar -xzf /tmp/k6.tar.gz -C /usr/local/bin --strip-components=1 k6-v1.7.0-linux-amd64/k6
           which k6 && k6 version
 
       - name: Run chaos suite (MTTR/RTO)
@@ -169,10 +167,32 @@ jobs:
           PROM_URL: http://127.0.0.1:30900
           JWT_SECRET: ephemeral-chaos-drill-secret-change-me-0123456789abcdef
         run: |
-          pip install jwt -q 2>/dev/null || pip install pyjwt -q
+          pip uninstall -y jwt -q 2>/dev/null || true
+          pip install pyjwt -q
           # monkeypatch context via env (suite hardcodes kind-cryptochaoslab; override via sed)
+          echo "Waiting for crypto-ledger-api pods to become Ready..."
+          kubectl --context "kind-${{ env.CLUSTER_NAME }}" -n "${{ env.NAMESPACE }}" wait --for=condition=Healthy rollout/crypto-ledger-api --timeout=180s
+          kubectl --context "kind-${{ env.CLUSTER_NAME }}" port-forward -n "${{ env.NAMESPACE }}" svc/crypto-ledger-api 8088:8000 > /tmp/pf-api.log 2>&1 &
+          PF_API=$!
+          kubectl --context "kind-${{ env.CLUSTER_NAME }}" port-forward -n "${{ env.NAMESPACE }}" svc/crypto-ledger-prometheus 30900:9090 > /tmp/pf-prom.log 2>&1 &
+          PF_PROM=$!
+          trap 'kill $PF_API $PF_PROM 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8088/health/live >/dev/null 2>&1 || curl -sf http://127.0.0.1:8088/health >/dev/null 2>&1 || curl -sf http://127.0.0.1:8088/healthz >/dev/null 2>&1; then
+              echo "API port-forward ready on attempt $i"
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "API port-forward failed:"
+              cat /tmp/pf-api.log || true
+              exit 1
+            fi
+            sleep 2
+          done
+
           sed -i "s/CTX = \"kind-cryptochaoslab\"/CTX = os.environ.get(\"CTX\", \"kind-cryptochaoslab\")/" scripts/k8s_chaos_suite.py
-          CTX="$CONTEXT" python3 scripts/k8s_chaos_suite.py
+          CTX="$CONTEXT" timeout 480 python3 -u scripts/k8s_chaos_suite.py
 
       - name: Compute MTTR / RTO
         if: inputs.drill == 'chaos'
@@ -214,6 +234,7 @@ jobs:
         if: failure()
         run: |
           kubectl -n ${{ env.NAMESPACE }} get pods -o wide || true
+          kubectl -n ${{ env.NAMESPACE }} get pods --show-labels || true
           cat chaos/out/metrics.json chaos/out/timeline.json 2>/dev/null || true
 
       - name: Cleanup

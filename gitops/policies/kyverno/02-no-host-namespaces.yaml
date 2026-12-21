@@ -3,7 +3,7 @@ kind: ClusterPolicy
 metadata:
   name: no-host-namespaces
   annotations:
-    description: hostNetwork and hostPID are blocked; hostIPC is allowed but pinned when present.
+    description: "Pods must not use hostNetwork or hostPID."
 spec:
   validationFailureAction: Enforce
   rules:
@@ -15,7 +15,7 @@ spec:
         message: "hostNetwork must not be true."
         pattern:
           spec:
-            hostNetwork: "false"
+            =(hostNetwork): false
     - name: host-pid-blocked
       match:
         resources:
@@ -24,4 +24,4 @@ spec:
         message: "hostPID must not be true."
         pattern:
           spec:
-            hostPID: "false"
+            =(hostPID): false

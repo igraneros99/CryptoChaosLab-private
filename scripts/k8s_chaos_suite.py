@@ -116,7 +116,7 @@ def apply_and_run(chaos_file, duration="20s"):
     print(f"=== Applying {chaos_file}")
     t0 = time.time()
     subprocess.run(["kubectl", "--context", CTX, "apply", "-f", chaos_file], check=True,
-                   capture_output=True, text=True)
+                   capture_output=True, text=True, timeout=60)
     TIMELINE.append({
         "ts": datetime.datetime.now(datetime.UTC).isoformat(),
         "phase": name,
@@ -136,8 +136,12 @@ def apply_and_run(chaos_file, duration="20s"):
         K6_SUMMARIES.append(summary)
         print("k6 summary:", json.dumps(summary, default=str)[:800])
     finally:
-        subprocess.run(["kubectl", "--context", CTX, "delete", "-f", chaos_file,
-                        "--ignore-not-found"], check=False, capture_output=True, text=True)
+        try:
+            subprocess.run(["kubectl", "--context", CTX, "delete", "-f", chaos_file,
+                            "--ignore-not-found", "--wait=false", "--timeout=30s"],
+                           check=False, capture_output=True, text=True, timeout=45)
+        except subprocess.TimeoutExpired:
+            print(f"warn: kubectl delete timed out for {chaos_file}")
         TIMELINE.append({
             "ts": datetime.datetime.now(datetime.UTC).isoformat(),
             "phase": name,
