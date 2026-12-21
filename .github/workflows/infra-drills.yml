@@ -192,7 +192,7 @@ jobs:
           done
 
           sed -i "s/CTX = \"kind-cryptochaoslab\"/CTX = os.environ.get(\"CTX\", \"kind-cryptochaoslab\")/" scripts/k8s_chaos_suite.py
-          CTX="$CONTEXT" python3 scripts/k8s_chaos_suite.py
+          CTX="$CONTEXT" timeout 480 python3 -u scripts/k8s_chaos_suite.py
 
       - name: Compute MTTR / RTO
         if: inputs.drill == 'chaos'
