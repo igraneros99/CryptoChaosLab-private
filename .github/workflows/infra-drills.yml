@@ -152,14 +152,6 @@ jobs:
         run: |
           kubectl --context kind-${{ env.CLUSTER_NAME }} get pods -n chaos-mesh --no-headers || true
 
-      - name: Port-forward API and Prometheus
-        if: inputs.drill == 'chaos'
-        run: |
-          nohup kubectl --context kind-${{ env.CLUSTER_NAME }} port-forward -n ${{ env.NAMESPACE }} svc/crypto-ledger-api 8088:8000 > /tmp/pf-api.log 2>&1 &
-          nohup kubectl --context kind-${{ env.CLUSTER_NAME }} port-forward -n ${{ env.NAMESPACE }} svc/crypto-ledger-prometheus 30900:9090 > /tmp/pf-prom.log 2>&1 &
-          sleep 10
-          curl -s http://127.0.0.1:8088/healthz || curl -s http://127.0.0.1:8088/health || curl -s http://127.0.0.1:8088/ | head -c 200 || true
-
       - name: Install k6
         if: inputs.drill == 'chaos'
         run: |
@@ -178,6 +170,25 @@ jobs:
           pip uninstall -y jwt -q 2>/dev/null || true
           pip install pyjwt -q
           # monkeypatch context via env (suite hardcodes kind-cryptochaoslab; override via sed)
+          kubectl --context "kind-${{ env.CLUSTER_NAME }}" port-forward -n "${{ env.NAMESPACE }}" svc/crypto-ledger-api 8088:8000 > /tmp/pf-api.log 2>&1 &
+          PF_API=$!
+          kubectl --context "kind-${{ env.CLUSTER_NAME }}" port-forward -n "${{ env.NAMESPACE }}" svc/crypto-ledger-prometheus 30900:9090 > /tmp/pf-prom.log 2>&1 &
+          PF_PROM=$!
+          trap 'kill $PF_API $PF_PROM 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8088/health/live >/dev/null 2>&1 || curl -sf http://127.0.0.1:8088/health >/dev/null 2>&1 || curl -sf http://127.0.0.1:8088/healthz >/dev/null 2>&1; then
+              echo "API port-forward ready on attempt $i"
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "API port-forward failed:"
+              cat /tmp/pf-api.log || true
+              exit 1
+            fi
+            sleep 2
+          done
+
           sed -i "s/CTX = \"kind-cryptochaoslab\"/CTX = os.environ.get(\"CTX\", \"kind-cryptochaoslab\")/" scripts/k8s_chaos_suite.py
           CTX="$CONTEXT" python3 scripts/k8s_chaos_suite.py
 
