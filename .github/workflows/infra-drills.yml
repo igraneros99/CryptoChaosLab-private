@@ -55,11 +55,8 @@ jobs:
       - name: Install sealed-secrets controller
         if: inputs.drill == 'sealed-secrets'
         run: |
-          kubectl create namespace kube-system --dry-run=client -o yaml | kubectl apply -f -
-          helm repo add sealed-secrets https://charts.bitnami.cloud/bitnami 2>/dev/null || true
-          helm repo update sealed-secrets
-          helm install sealed-secrets sealed-secrets/sealed-secrets --namespace kube-system --wait --timeout 5m
-          kubectl -n kube-system rollout status deploy/sealed-secrets --timeout=120s
+          kubectl apply -f https://github.com/bitnami-labs/sealed-secrets/releases/latest/download/controller.yaml
+          kubectl -n kube-system rollout status deploy/sealed-secrets-controller --timeout=180s
 
       - name: Install kubeseal
         if: inputs.drill == 'sealed-secrets'
@@ -83,7 +80,7 @@ jobs:
             jwt-secret: ZXBoZW1lcmFsLXNlYWxlZC1kcmlsbC10ZXN0LXZhbHVl
           type: Opaque
           YAML
-          kubeseal --namespace ${{ env.NAMESPACE }} --controller-name sealed-secrets --controller-namespace kube-system --format yaml < /tmp/test-secret.yaml > /tmp/sealed-test.yaml
+          kubeseal --namespace ${{ env.NAMESPACE }} --controller-name sealed-secrets-controller --controller-namespace kube-system --format yaml < /tmp/test-secret.yaml > /tmp/sealed-test.yaml
           kubectl apply -f /tmp/sealed-test.yaml
           # wait for controller to decrypt the SealedSecret
           for i in $(seq 1 60); do
@@ -104,11 +101,19 @@ jobs:
           cluster_name: ${{ env.CLUSTER_NAME }}
           wait: 120s
 
+      - name: Install Argo Rollouts controller
+        if: inputs.drill == 'chaos'
+        run: |
+          kubectl create namespace argo-rollouts --dry-run=client -o yaml | kubectl apply -f -
+          kubectl apply --server-side --force-conflicts -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/latest/download/install.yaml
+          kubectl -n argo-rollouts rollout status deployment/argo-rollouts --timeout=180s
+
       - name: Install Chaos Mesh
         if: inputs.drill == 'chaos'
         run: |
-          kubectl create namespace chaos-mesh --dry-run=client -o yaml | kubectl apply -f -
-          kubectl apply -f https://github.com/wagslane/chaos-mesh/releases/latest/download/chaos-mesh.yaml 2>/dev/null || true
+          helm repo add chaos-mesh https://charts.chaos-mesh.org 2>/dev/null || true
+          helm repo update chaos-mesh
+          helm install chaos-mesh chaos-mesh/chaos-mesh --namespace chaos-mesh --create-namespace --wait --timeout 5m
 
       - name: Build and load images
         if: inputs.drill == 'chaos'
