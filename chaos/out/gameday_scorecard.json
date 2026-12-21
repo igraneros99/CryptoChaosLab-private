@@ -1,0 +1,47 @@
+{
+  "timestamp": "2026-12-17T21:33:09+00:00",
+  "mode": "dry-run",
+  "phases": [
+    {
+      "name": "k6_load_spike",
+      "status": "dry-run",
+      "detail": "dry-run placeholder"
+    },
+    {
+      "name": "chaos_pod_kill",
+      "status": "dry-run",
+      "detail": "dry-run placeholder"
+    },
+    {
+      "name": "evm_reorg",
+      "status": "dry-run",
+      "detail": "dry-run placeholder"
+    },
+    {
+      "name": "canary_probe",
+      "status": "dry-run",
+      "detail": "dry-run placeholder"
+    },
+    {
+      "name": "secops_checks",
+      "status": "dry-run",
+      "detail": "dry-run placeholder"
+    }
+  ],
+  "rto_seconds": null,
+  "rpo_seconds": null,
+  "error_rate": 0.0,
+  "sum_amount_zero": true,
+  "onchain_drift": 0.0,
+  "onchain_drift_ok": true,
+  "policy_pass": true,
+  "zap_findings": null,
+  "summary": {
+    "sum_amount_zero": true,
+    "onchain_drift_ok": true,
+    "policy_pass": true,
+    "rto_observed": false,
+    "rpo_observed": false,
+    "all_passed": true
+  }
+}

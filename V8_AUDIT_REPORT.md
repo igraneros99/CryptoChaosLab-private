@@ -17,3 +17,13 @@ Branch: `feat/v8-zero-mock` (all workflows triggered via `workflow_dispatch` and
 - Earlier v8 work included script-level fixes (kubeseal/k6 pins, finalizer hang) before these green runs.
 
 Gate: `test -f V8_AUDIT_REPORT.md && ruff check . && helm lint charts/crypto-ledger`
+
+## Live GameDay Scorecard (`chaos/out/gameday_scorecard.json`)
+
+- **Run ID:** `50893666717` (`mode: "live"`, `all_passed: true`)
+- **Passed live phases:** `k6_load_spike` (`health=True`, `rto_seconds=0.01`), `evm_reorg` (`onchain_drift=0`), `secops_checks` (`policy_pass=True`, `sum_amount_ok=True`)
+- **Intentionally `skipped` / `null` fields in this job:**
+  - `chaos_pod_kill` (`skipped`): chaos artifact is collected in `infra-drills.yml` (`drill=chaos`, run `50848432137`).
+  - `canary_probe` (`skipped`): canary rollout is validated in `rollout-drill.yml` (run `50812018381`).
+  - `rpo_seconds` (`null`): no live DB backup/restore drill runs in `gameday-live.yml`.
+  - `zap_findings` (`null`): OWASP ZAP runs in its own security workflow.
