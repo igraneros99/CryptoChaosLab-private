@@ -1,16 +1,17 @@
-# Current State — CryptoChaosLab v7.3.0 (final release)
+# Current State — CryptoChaosLab v9.0.0 (forensic audit & hardening)
 
-- **Current Phase:** v7.3.0 — Portfolio packaging & storytelling (FINAL)
-- **Active Branch:** `feat/v7.3-packaging`
+- **Current Phase:** v9.0.0 — Forensic Audit Remediation & Hardening (FINAL)
+- **Active Branch:** `feat/v9-audit-and-hardening`
 - **Archived:** v6.0.0 → `.ai/archive/v6.0.0/`
 - **Tagged:** `v6.0.0` on `main`; v7.0.0/v7.1.0/v7.2.0/v7.3.0 in `.ai/ROADMAP.md`
-- **Immediate Next Task:** merge `feat/v7.3-packaging` → `main`, tag `v7.3.0`
+- **Immediate Next Task:** tag `v9.0.0`, merge `feat/v9-audit-and-hardening` → `main`
 
 ## Completed
 - v7.0.0 — Offensive SecOps & GameDay (blackhat QA, policy-as-code, ZAP, gameday orchestrator)
 - v7.1.0 — Resilience scorecard / DR polish (scorecard JSON wired into README)
 - v7.2.0 — CI & release automation (`.github/workflows/ci.yml`, `gameday.yml`)
 - v7.3.0 — Packaging & storytelling: README/ARCHITECTURE_GUIDE refresh (v7.3.0 Final), `make up` alias, scorecard table, highlights v1–v7.3
+- v9.0.0 — Forensic audit remediation: NetworkPolicy default-deny hardening, CI/CD hygiene, app hardening, securityContext + probes, Prometheus alerts + Tempo, ruff config, dead-weight cleanup, docs sync
 
 ## Gates
 - `make test-all`, `make test-fuzz`, `ruff check .`, `helm lint charts/crypto-ledger`

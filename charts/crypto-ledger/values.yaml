@@ -8,7 +8,7 @@ replicaCount:
 image:
   repository: cryptochaoslab/api
   workerRepository: cryptochaoslab/worker
-  tag: v7.0.0
+  tag: v9.0.0
   pullPolicy: IfNotPresent
 
 app:

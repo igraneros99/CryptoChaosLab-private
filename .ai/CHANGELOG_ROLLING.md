@@ -20,3 +20,6 @@
 - Created `.opencode/agents/docs-hygiene.md` (mode: subagent).
 - Authored v3.0.0 `.ai/SPEC.md` and single-line-gated `.ai/TASKS.md` (V3-T1..T6).
 - STATE.md updated; V3-T1 is the immediate next task.
+
+## 2026-12-22 — v9.0.0 (T10) complete
+- docs sync: values.yaml tag v7.0.0 → v9.0.0; README lists all 6 workflows + links V8_AUDIT_REPORT.md & TEST_EXECUTION_REPORT.md; STATE/ROADMAP/CHANGELOG updated.

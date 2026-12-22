@@ -20,3 +20,7 @@
 - README rewritten: hero summary, mermaid architecture, quickstart table (`make up` alias), scorecard table, v1–v7.3 highlights.
 - ARCHITECTURE_GUIDE v7.3.0 header + final section; ports/tags verified.
 - `.ai/STATE.md` + `.ai/ROADMAP.md` refreshed; tag `v7.3.0` pending merge.
+
+## v9.0.0 — Forensic Audit Remediation & Hardening (completed)
+- NetworkPolicy default-deny hardening, CI/CD hygiene (pinned actions, concurrency/paths), app hardening, securityContext + probes, Prometheus alerts + Tempo panel, pyproject ruff config, dead-weight cleanup, docs sync.
+- values.yaml image tag bumped to v9.0.0; README + STATE + CHANGELOG synced.
