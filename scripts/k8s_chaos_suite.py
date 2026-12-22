@@ -11,8 +11,8 @@ import urllib.request
 import jwt
 
 BASE = os.getenv("BASE_URL", "http://127.0.0.1:8088")
-PROM = os.getenv("PROM_URL", "http://127.0.0.1:30900")
 CTX = os.environ.get("CTX", "kind-cryptochaoslab")
+PROM = os.environ.get("PROM") or os.environ.get("PROM_URL", "http://127.0.0.1:30900")
 NS = "cryptochaoslab"
 JWT_SECRET = os.getenv("JWT_SECRET", "dev-only-secret-change-me-0123456789abcdef0123456789")
 OWNER = "chaos-suite"
