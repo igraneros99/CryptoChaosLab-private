@@ -1,3 +1,4 @@
+{{- if .Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PrometheusRule" }}
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -36,3 +37,4 @@ spec:
           annotations:
             summary: "Worker enqueue errors"
             description: "Worker encountered settlement queue enqueue errors in the last 5 minutes (enqueue errors detected)."
+{{- end }}
