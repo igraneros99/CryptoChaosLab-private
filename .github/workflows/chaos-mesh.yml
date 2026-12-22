@@ -60,8 +60,7 @@ jobs:
             --set image.workerRepository=cryptochaoslab/worker \
             --set image.tag=chaos \
             --set sealedSecret.enabled=false \
-            --set keda.enabled=false \
-            --wait --timeout=10m
+            --set keda.enabled=false
           kubectl wait --for=condition=ready pod -l app.kubernetes.io/component=api -n cryptochaoslab --timeout=300s
 
       - name: Install Chaos Mesh

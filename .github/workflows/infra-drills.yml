@@ -142,10 +142,11 @@ jobs:
         run: |
           helm install crypto-ledger charts/crypto-ledger \
             --namespace ${{ env.NAMESPACE }} \
+            --set image.tag=v7.0.0 \
             --set sealedSecret.enabled=false \
             --set keda.enabled=false \
             --set rollout.canary.analysis=false
-          kubectl -n ${{ env.NAMESPACE }} rollout status deployment/crypto-ledger-api --timeout=6m
+          kubectl -n ${{ env.NAMESPACE }} wait --for=condition=ready pod -l app.kubernetes.io/component=api --timeout=300s
 
       - name: Start Chaos Mesh controller check
         if: inputs.drill == 'chaos'
