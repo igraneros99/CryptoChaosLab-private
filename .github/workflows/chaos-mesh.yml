@@ -61,6 +61,10 @@ jobs:
             --set image.tag=chaos \
             --set sealedSecret.enabled=false \
             --set keda.enabled=false
+          for i in $(seq 1 30); do
+            kubectl -n cryptochaoslab get pods -l app.kubernetes.io/component=api --no-headers 2>/dev/null | grep -q . && break
+            sleep 2
+          done
           kubectl wait --for=condition=ready pod -l app.kubernetes.io/component=api -n cryptochaoslab --timeout=300s
 
       - name: Install Chaos Mesh

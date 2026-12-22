@@ -146,6 +146,10 @@ jobs:
             --set sealedSecret.enabled=false \
             --set keda.enabled=false \
             --set rollout.canary.analysis=false
+          for i in $(seq 1 30); do
+            kubectl -n ${{ env.NAMESPACE }} get pods -l app.kubernetes.io/component=api --no-headers 2>/dev/null | grep -q . && break
+            sleep 2
+          done
           kubectl -n ${{ env.NAMESPACE }} wait --for=condition=ready pod -l app.kubernetes.io/component=api --timeout=300s
 
       - name: Start Chaos Mesh controller check
