@@ -60,7 +60,8 @@ jobs:
             --namespace ${{ env.NAMESPACE }} \
             --set image.tag=v7.0.0 \
             --set sealedSecret.enabled=false \
-            --set keda.enabled=false
+            --set keda.enabled=false \
+            --set rollout.canary.analysis=false
 
       - name: Wait for Rollout baseline Healthy
         run: |

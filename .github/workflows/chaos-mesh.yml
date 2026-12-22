@@ -79,7 +79,7 @@ jobs:
 
       - name: Wait for Chaos Mesh controller
         run: |
-          kubectl wait --for=condition=Ready --timeout=180s pod -l app=chaos-mesh -n chaos-mesh --all
+          kubectl wait --for=condition=Ready --timeout=180s pod --all -n chaos-mesh
 
       - name: Apply single PodChaos (pod-kill on api)
         run: |
