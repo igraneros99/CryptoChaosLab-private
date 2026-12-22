@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Prometheus SLO assertions + accounting drift.
 set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PROM="http://localhost:9090"
 OUTDIR="${OUTDIR:-chaos/out}"
 
 query() { curl -sf "$PROM/api/v1/query?query=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$1")" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["data"]["result"][0]["value"][1] if d["data"]["result"] else "NaN")'; }
+
+echo "--- SLO gate (strict, measured) ---"
+python3 "$ROOT/scripts/check_slos.py"
 
 echo "--- SLO 1: availability during kill (5xx rate < 0.5%) ---"
 REQ=$(query 'sum(rate(api_requests_total[2m]))')
