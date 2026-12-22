@@ -100,11 +100,18 @@ spec:
         - name: api
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           ports:
             - containerPort: 8000
           volumeMounts:
             - name: chaos-out
               mountPath: /srv/chaos/out
+            - name: tmp
+              mountPath: /tmp
           env:
             - name: AZURE_STORAGE_ENDPOINT
               value: {{ .Values.app.azureStorageEndpoint | quote }}
@@ -157,6 +164,8 @@ spec:
             limits: { cpu: "1", memory: "768Mi" }
       volumes:
         - name: chaos-out
+          emptyDir: {}
+        - name: tmp
           emptyDir: {}
 
 ---

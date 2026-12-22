@@ -2,7 +2,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: AnalysisTemplate
 metadata:
   annotations:
-    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-wave: "0"
   name: crypto-ledger-api-analysis
   labels:
     {{- include "crypto-ledger.labels" . | nindent 4 }}
