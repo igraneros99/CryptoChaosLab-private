@@ -6,6 +6,7 @@ zero Foundry/solc download. Key derivation is owner- and idempotency-key-scoped.
 from __future__ import annotations
 
 import json
+import logging
 import os
 
 from web3 import Web3
@@ -36,6 +37,9 @@ WITHDRAWN_TOPIC = event_topic("Withdrawn", ["bytes32", "uint256", "uint256", "ui
 SETTLED_TOPIC = event_topic("Settled", ["bytes32", "uint256", "uint256", "uint256"])
 
 
+logger = logging.getLogger(__name__)
+
+
 class LedgerVaultClient:
     """EVM client for the LedgerVault contract.
 
@@ -54,7 +58,8 @@ class LedgerVaultClient:
             try:
                 accounts = self._w3.eth.accounts
                 account = accounts[0] if accounts else None
-            except Exception:
+            except Exception as exc:
+                logger.warning("could not enumerate accounts, account=None: %s", exc)
                 account = None
         self.account = account
         self._explicit_address = contract_address or os.getenv("LEDGER_VAULT_ADDRESS") or None
@@ -144,5 +149,9 @@ class LedgerVaultClient:
 def get_onchain_state(rpc_url: str, account: str | None = None, address: str | None = None,
                       w3: Web3 | None = None, auto_deploy: bool = True) -> dict:
     """Convenience helper: query real on-chain vault state via JSON-RPC."""
-    return LedgerVaultClient(rpc_url, account=account, w3=w3,
-                             contract_address=address, auto_deploy=auto_deploy).vault_state()
+    try:
+        return LedgerVaultClient(rpc_url, account=account, w3=w3,
+                                 contract_address=address, auto_deploy=auto_deploy).vault_state()
+    except Exception as exc:
+        logger.warning("get_onchain_state failed: %s", exc)
+        raise
