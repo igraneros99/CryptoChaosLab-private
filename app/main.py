@@ -31,6 +31,8 @@ logger = logging.getLogger(__name__)
 JWT_ALGORITHM = "HS256"
 JWT_ISSUER = os.getenv("JWT_ISSUER")
 JWT_AUDIENCE = os.getenv("JWT_AUDIENCE")
+if os.getenv("ENV", "dev").lower() == "prod" and (not JWT_ISSUER or not JWT_AUDIENCE):
+    raise RuntimeError("ENV=prod requires JWT_ISSUER and JWT_AUDIENCE to be set (non-empty)")
 
 _SENTINEL_NAME = os.getenv("REDIS_SENTINEL_NAME", "mymaster")
 _sentinel_client = None

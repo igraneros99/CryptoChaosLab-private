@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import signal
 import threading
@@ -71,8 +72,8 @@ def touch_alive():
     try:
         with open(ALIVE_FILE, "a"):
             os.utime(ALIVE_FILE, None)
-    except Exception:
-        pass
+    except Exception as e:
+        logging.getLogger(__name__).debug("touch_alive failed: %s", e)
 
 
 audit_verified_total = 0
@@ -192,7 +193,8 @@ def settle_onchain_tx(tx_id, client=None):
                     try:
                         latest = w3.eth.block_number
                         confirmations = max(0, int(latest) - int(block_number) + 1)
-                    except Exception:
+                    except Exception as e:
+                        logging.getLogger(__name__).debug("confirmations lookup failed: %s", e)
                         confirmations = 1
                 except Exception as e:
                     print(f"[worker] receipt/confirmations lookup failed: {e}")
@@ -250,7 +252,8 @@ def refresh_settlements_with_chain(client=None, tenant_id=None):
                         if block_number is not None and int(receipt_block) != int(block_number):
                             orphaned = True
                         new_conf = max(0, latest - int(receipt_block) + 1)
-                except Exception:
+                except Exception as e:
+                    logging.getLogger(__name__).debug("receipt verification failed: %s", e)
                     orphaned = True
             if orphaned:
                 new_status = "REORG_PENDING"
