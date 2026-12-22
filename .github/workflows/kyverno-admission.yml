@@ -11,10 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up kind
-        uses: helm/kind-action@v1.10.0
+        uses: helm/kind-action@0025e74a8c7512023d06dc019c617aa3cf561fde # v1.10.0
         with:
           cluster_name: ${{ env.CLUSTER_NAME }}
           wait: 120s
@@ -24,7 +24,7 @@ jobs:
           helm repo add kyverno https://kyverno.github.io/kyverno/ 2>/dev/null || true
           helm repo update
           helm install kyverno kyverno/kyverno --version 3.2.8 --namespace kyverno --create-namespace --wait --timeout 5m
-          kubectl wait --for=condition=available --timeout=120s deployment/kyverno-admission-controller -n kyverno || true
+          kubectl wait --for=condition=available --timeout=120s deployment/kyverno-admission-controller -n kyverno
           kubectl get crd clusterpolicies.kyverno.io
 
       - name: Apply Kyverno policies

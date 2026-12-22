@@ -3,6 +3,10 @@ name: GameDay Live
 on:
   workflow_dispatch:
 
+concurrency:
+  group: gameday-live-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CLUSTER_NAME: gameday-live
   NAMESPACE: cryptochaoslab
@@ -13,10 +17,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up kind
-        uses: helm/kind-action@v1.10.0
+        uses: helm/kind-action@0025e74a8c7512023d06dc019c617aa3cf561fde # v1.10.0
         with:
           cluster_name: ${{ env.CLUSTER_NAME }}
           wait: 120s
@@ -90,7 +94,7 @@ jobs:
 
       - name: Upload scorecard
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: gameday-scorecard
           path: chaos/out/gameday_scorecard.json

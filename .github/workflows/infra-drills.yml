@@ -22,12 +22,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # ---------- evm-reorg ----------
       - name: Install foundry (anvil)
         if: inputs.drill == 'evm-reorg'
-        uses: foundry-rs/foundry-toolchain@v1
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
 
       - name: Start anvil
         if: inputs.drill == 'evm-reorg'
@@ -47,7 +47,7 @@ jobs:
       # ---------- sealed-secrets ----------
       - name: Set up kind
         if: inputs.drill == 'sealed-secrets'
-        uses: helm/kind-action@v1.10.0
+        uses: helm/kind-action@0025e74a8c7512023d06dc019c617aa3cf561fde # v1.10.0
         with:
           cluster_name: ${{ env.CLUSTER_NAME }}
           wait: 120s
@@ -97,7 +97,7 @@ jobs:
       # ---------- chaos ----------
       - name: Set up kind
         if: inputs.drill == 'chaos'
-        uses: helm/kind-action@v1.10.0
+        uses: helm/kind-action@0025e74a8c7512023d06dc019c617aa3cf561fde # v1.10.0
         with:
           cluster_name: ${{ env.CLUSTER_NAME }}
           wait: 120s
@@ -145,12 +145,12 @@ jobs:
             --set sealedSecret.enabled=false \
             --set keda.enabled=false \
             --set rollout.canary.analysis=false
-          kubectl -n ${{ env.NAMESPACE }} rollout status deployment/crypto-ledger-api --timeout=6m || true
+          kubectl -n ${{ env.NAMESPACE }} rollout status deployment/crypto-ledger-api --timeout=6m
 
       - name: Start Chaos Mesh controller check
         if: inputs.drill == 'chaos'
         run: |
-          kubectl --context kind-${{ env.CLUSTER_NAME }} get pods -n chaos-mesh --no-headers || true
+          kubectl --context kind-${{ env.CLUSTER_NAME }} get pods -n chaos-mesh --no-headers
 
       - name: Install k6
         if: inputs.drill == 'chaos'
@@ -222,7 +222,7 @@ jobs:
 
       - name: Upload drill artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: infra-drills-${{ inputs.drill }}
           path: chaos/out/
