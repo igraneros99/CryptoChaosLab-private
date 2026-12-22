@@ -1,4 +1,6 @@
 SHELL := /bin/bash
+.ONESHELL:
+.SHELLFLAGS := -eu -o pipefail -c
 
 CTX ?= kind-cryptochaoslab
 PROM ?= http://127.0.0.1:30900
@@ -8,7 +10,7 @@ PYTEST := $(shell [ -x .venv/bin/pytest ] && echo .venv/bin/pytest || echo pytes
 # ---- GitOps Phase 3.1 ----
 
 gitops-drill:
-	set -euo pipefail; bash scripts/gitops_drill.sh
+	bash scripts/gitops_drill.sh
 
 .PHONY: gitops-drill
 
@@ -20,8 +22,8 @@ up: k8s-up
 .PHONY: up
 
 k8s-up:
-	set -euo pipefail; cd infra/k8s && tofu init && tofu apply -auto-approve
-	set -euo pipefail; kubectl --context $(CTX) create namespace cryptochaoslab --dry-run=client -o yaml | kubectl --context $(CTX) apply -f -
+	cd infra/k8s && tofu init && tofu apply -auto-approve
+	kubectl --context $(CTX) create namespace cryptochaoslab --dry-run=client -o yaml | kubectl --context $(CTX) apply -f -
 
 .PHONY: k8s-up
 
@@ -34,8 +36,8 @@ k8s-pause:
 .PHONY: k8s-pause
 
 k8s-down:
-	set -euo pipefail; kubectl --context $(CTX) delete namespace cryptochaoslab --ignore-not-found --timeout=120s || true
-	set -euo pipefail; cd infra/k8s && tofu destroy -auto-approve
+	kubectl --context $(CTX) delete namespace cryptochaoslab --ignore-not-found --timeout=120s || true
+	cd infra/k8s && tofu destroy -auto-approve
 
 .PHONY: k8s-down
 
@@ -52,47 +54,47 @@ k8s-build-load:
 .PHONY: k8s-build-load
 
 k8s-deploy:
-	set -euo pipefail; helm upgrade --install crypto-ledger charts/crypto-ledger --namespace cryptochaoslab --create-namespace --kube-context $(CTX) --wait --timeout 5m
+	helm upgrade --install crypto-ledger charts/crypto-ledger --namespace cryptochaoslab --create-namespace --kube-context $(CTX) --wait --timeout 5m
 
 .PHONY: k8s-deploy
 
 k8s-health:
-	set -euo pipefail; kubectl --context $(CTX) -n cryptochaoslab get pods -o wide
-	set -euo pipefail; kubectl --context $(CTX) -n cryptochaoslab wait --for=condition=ready pod --all --timeout=300s
+	kubectl --context $(CTX) -n cryptochaoslab get pods -o wide
+	kubectl --context $(CTX) -n cryptochaoslab wait --for=condition=ready pod --all --timeout=300s
 
 .PHONY: k8s-health
 
 # ---- Tests ----
 
 test-all:
-	set -euo pipefail; mkdir -p chaos/out allure-results
-	set -euo pipefail; UI_BASE_URL=http://127.0.0.1:8088 API_BASE_URL=http://127.0.0.1:8088 PYTHONPATH=. $(PYTEST) tests/ -q --tb=short --junitxml=chaos/out/pytest-junit.xml --alluredir=allure-results
-	set -euo pipefail; PYTHONPATH=. .venv/bin/python scripts/write_pytest_summary.py
-	@set -euo pipefail; bash scripts/allure_sync.sh
+	mkdir -p chaos/out allure-results
+	UI_BASE_URL=http://127.0.0.1:8088 API_BASE_URL=http://127.0.0.1:8088 PYTHONPATH=. $(PYTEST) tests/ -q --tb=short --junitxml=chaos/out/pytest-junit.xml --alluredir=allure-results
+	PYTHONPATH=. .venv/bin/python scripts/write_pytest_summary.py
+	@bash scripts/allure_sync.sh
 
 .PHONY: test-all test-fuzz
 
 test-fuzz:
-	set -euo pipefail; PYTHONPATH=. $(PYTEST) tests/fuzz/ -q --tb=short
+	PYTHONPATH=. $(PYTEST) tests/fuzz/ -q --tb=short
 
 
 bdd-all:
-	set -euo pipefail; mkdir -p allure-results
-	set -euo pipefail; UI_BASE_URL=http://127.0.0.1:8088 API_BASE_URL=http://127.0.0.1:8088 PYTHONPATH=. $(PYTEST) tests/ -q --alluredir=allure-results
-	@set -euo pipefail; if ! curl -sf -m 2 "http://127.0.0.1:5050/allure-docker-service/version" >/dev/null 2>&1; then $(MAKE) k8s-forward >/dev/null; fi
-	@set -euo pipefail; bash scripts/allure_sync.sh
+	mkdir -p allure-results
+	UI_BASE_URL=http://127.0.0.1:8088 API_BASE_URL=http://127.0.0.1:8088 PYTHONPATH=. $(PYTEST) tests/ -q --alluredir=allure-results
+	@if ! curl -sf -m 2 "http://127.0.0.1:5050/allure-docker-service/version" >/dev/null 2>&1; then $(MAKE) k8s-forward >/dev/null; fi
+	@bash scripts/allure_sync.sh
 
 .PHONY: bdd-all
 
 report-html:
-	set -euo pipefail; PYTHONPATH=. .venv/bin/python scripts/build_html_report.py
+	PYTHONPATH=. .venv/bin/python scripts/build_html_report.py
 
 .PHONY: report-html
 
 secops-zap:
-	set -euo pipefail; mkdir -p chaos/out
-	set -euo pipefail; set -o pipefail; docker run --rm --network chaos-net ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://ccl-haproxy:8000 -I | tee chaos/out/zap_raw.txt
-	set -euo pipefail; PYTHONPATH=. .venv/bin/python scripts/write_zap_report.py
+	mkdir -p chaos/out
+	docker run --rm --network chaos-net ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://ccl-haproxy:8000 -I | tee chaos/out/zap_raw.txt
+	PYTHONPATH=. .venv/bin/python scripts/write_zap_report.py
 
 .PHONY: secops-zap
 
@@ -133,7 +135,7 @@ headlamp:
 # ---- Scaling / Chaos ----
 
 k8s-test-keda:
-	@set -euo pipefail; MASTER_POD=$$(for p in crypto-ledger-redis-master-0 crypto-ledger-redis-replica-0; do \
+	@MASTER_POD=$$(for p in crypto-ledger-redis-master-0 crypto-ledger-redis-replica-0; do \
 	  ROLE=$$(kubectl --context $(CTX) -n cryptochaoslab exec $$p -- redis-cli role 2>/dev/null | head -n 1); \
 	  [ "$$ROLE" = "master" ] && echo $$p && break; \
 	done); \
@@ -169,40 +171,40 @@ k8s-test-keda:
 .PHONY: k8s-test-keda
 
 k8s-chaos-suite:
-	set -euo pipefail; CTX=$(CTX) PROM=$(PROM) .venv/bin/python scripts/k8s_chaos_suite.py
+	CTX=$(CTX) PROM=$(PROM) .venv/bin/python scripts/k8s_chaos_suite.py
 
 .PHONY: k8s-chaos-suite
 
 k8s-secops-zap:
-	set -euo pipefail; mkdir -p chaos/out
-	set -euo pipefail; set -o pipefail; docker run --rm --network host ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://127.0.0.1:8088 -I | tee chaos/out/zap_raw.txt || true
-	set -euo pipefail; PYTHONPATH=. .venv/bin/python scripts/write_zap_report.py
+	mkdir -p chaos/out
+	docker run --rm --network host ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://127.0.0.1:8088 -I | tee chaos/out/zap_raw.txt || true
+	PYTHONPATH=. .venv/bin/python scripts/write_zap_report.py
 
 .PHONY: k8s-secops-zap
 
 k8s-sync-artifacts:
-	@set -euo pipefail; for pod in $$(kubectl --context $(CTX) -n cryptochaoslab get pods -l app.kubernetes.io/component=api -o jsonpath='{.items[*].metadata.name}'); do \
-	  set -euo pipefail; kubectl --context $(CTX) -n cryptochaoslab exec $$pod -- mkdir -p /srv/chaos/out; \
-	  set -euo pipefail; kubectl --context $(CTX) -n cryptochaoslab cp chaos/out/. $$pod:/srv/chaos/out/; \
-	set -euo pipefail; done
+	@for pod in $$(kubectl --context $(CTX) -n cryptochaoslab get pods -l app.kubernetes.io/component=api -o jsonpath='{.items[*].metadata.name}'); do \
+	  kubectl --context $(CTX) -n cryptochaoslab exec $$pod -- mkdir -p /srv/chaos/out; \
+	  kubectl --context $(CTX) -n cryptochaoslab cp chaos/out/. $$pod:/srv/chaos/out/; \
+	done
 
 .PHONY: k8s-sync-artifacts
 
 # ---- Unified pipeline gate ----
 
 k8s-ci-pipeline:
-	set -euo pipefail; $(MAKE) k8s-port-forward
-	set -euo pipefail; helm lint charts/crypto-ledger
-	set -euo pipefail; $(MAKE) k8s-health
-	set -euo pipefail; $(MAKE) test-all
-	set -euo pipefail; $(MAKE) k8s-sync-artifacts
-	set -euo pipefail; $(MAKE) k8s-test-keda
-	set -euo pipefail; $(MAKE) k8s-chaos-suite
-	set -euo pipefail; $(MAKE) k8s-sync-artifacts
-	set -euo pipefail; $(MAKE) bdd-all
-	set -euo pipefail; $(MAKE) k8s-secops-zap
-	set -euo pipefail; $(MAKE) k8s-sync-artifacts
-	set -euo pipefail; .venv/bin/python scripts/build_html_report.py
+	$(MAKE) k8s-port-forward
+	helm lint charts/crypto-ledger
+	$(MAKE) k8s-health
+	$(MAKE) test-all
+	$(MAKE) k8s-sync-artifacts
+	$(MAKE) k8s-test-keda
+	$(MAKE) k8s-chaos-suite
+	$(MAKE) k8s-sync-artifacts
+	$(MAKE) bdd-all
+	$(MAKE) k8s-secops-zap
+	$(MAKE) k8s-sync-artifacts
+	.venv/bin/python scripts/build_html_report.py
 
 .PHONY: k8s-ci-pipeline
 
@@ -214,6 +216,6 @@ open-ui:
 # ---- GameDay ----
 
 gameday:
-	set -euo pipefail; python3 scripts/gameday.py
+	python3 scripts/gameday.py
 
 .PHONY: gameday
