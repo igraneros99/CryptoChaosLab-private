@@ -1,4 +1,4 @@
-# CryptoChaosLab — Cloud-Native HA & Chaos Engineering Lab (v8.0.0 Zero-Mock Release)
+# CryptoChaosLab — Cloud-Native HA & Chaos Engineering Lab (v9.0.0 Forensic Audit & Hardening)
 
 Double-entry crypto custody ledger on a multi-node `kind` Kubernetes cluster: FastAPI API + worker with Transactional Outbox, PostgreSQL (`StatefulSet` PVC) fronted by PgBouncer, KEDA-scaled worker on Redis (`settlement_queue`), on-chain EVM settlement/reorg via Foundry Anvil (`LedgerVault.sol`), offensive SecOps (OWASP ZAP, blackhat QA, Kyverno/OPA policy-as-code, Cosign), automated GameDay resilience scorecard, and ArgoCD GitOps with Sealed Secrets — all gated by `make test-all`, `make test-fuzz`, `ruff check .`, `helm lint`, and `make gameday`.
 
@@ -55,7 +55,15 @@ flowchart TB
 - **v6.0:** On-chain settlement (Foundry Anvil, `LedgerVault.sol`) + reorg drill (`evm_snapshot`/`evm_revert`).
 - **v7.0:** Offensive SecOps blackhat QA (JWT confusion, replay, IDOR/BOLA, fuzz), Kyverno/OPA policy-as-code, OWASP ZAP, automated GameDay orchestrator.
 - **v7.3:** Final packaging — polished README, architecture guide, CI gating, `make up` alias.
+- **v9.0:** Forensic audit remediation — NetworkPolicy default-deny hardening, CI/CD hygiene (pinned actions, concurrency/paths), App hardening (CORS, JWT iss/aud, explicit logging), securityContext + probes, Prometheus alerts + Tempo panel, pyproject ruff config, dead-weight cleanup.
 - **v8.0:** Zero-mock live proof — NetworkPolicy default-deny, real Kyverno admission test, Argo Rollouts canary/rollback drill, parameterized infra drills (evm-reorg / sealed-secrets / chaos), and live GameDay workflow (no `--live (`gameday-live.yml`, with `chaos_pod_kill`/`canary_probe` validated in dedicated workflows)`). See `V8_AUDIT_REPORT.md`.
+
+## GitHub Actions workflows (all 6 real workflows)
+
+`.github/workflows/`: `ci.yml`, `gameday-live.yml`, `gameday.yml`, `infra-drills.yml`, `kyverno-admission.yml`, `rollout-drill.yml`.
+
+- 🔗 `V8_AUDIT_REPORT.md` — v8.0.0 run IDs and green conclusions
+- 🔗 `TEST_EXECUTION_REPORT.md` — full test execution evidence
 
 ## v8.0.0 live proof
 
@@ -84,5 +92,5 @@ chaos/      k6, chaos suites, evm_reorg_drill.py, zap_scan.sh, out/
 gitops/     ArgoCD apps, Kyverno/OPA policies
 scripts/    gameday.py, check_policies.py, ci pipeline helpers
 tests/      unit/, functional/, bdd/ (Gherkin + POM), fuzz/, secops/, ui/
-.github/    ci.yml, gameday.yml
+.github/    ci.yml, gameday.yml, gameday-live.yml, infra-drills.yml, kyverno-admission.yml, rollout-drill.yml
 ```

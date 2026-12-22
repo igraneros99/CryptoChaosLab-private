@@ -40,3 +40,15 @@ infra/k8s/cryptochaoslab-config
 *sealed-secrets*key*.yaml
 *.pem
 *.key
+
+# Audit archive
+.audit_archive/
+
+# Hypothesis / pytest / ruff caches
+.hypothesis/
+.pytest_cache/
+.ruff_cache/
+
+# OpenTofu / Terraform
+.terraform/
+*.tfstate

@@ -6,6 +6,7 @@ with SELECT ... FOR UPDATE SKIP LOCKED, idempotent dispatch, and exponential bac
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
 from datetime import UTC, datetime, timedelta
@@ -75,7 +76,8 @@ def dispatch_to_azurite(event: OutboxEvent, redis_client=None) -> bool:
         upload_snapshot(snapshot)
         client.set(key, "1", nx=True)
         return True
-    except Exception:
+    except Exception as e:
+        logging.getLogger(__name__).debug("azurite/outbox dispatch failed: %s", e)
         return False
 
 

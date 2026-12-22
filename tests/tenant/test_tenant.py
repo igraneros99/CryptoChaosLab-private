@@ -17,13 +17,15 @@ def test_models_have_tenant_id_column():
         assert model.__table__.columns["tenant_id"].nullable is False
 
 
-def test_default_tenant_in_claims():
+def test_default_tenant_in_claims(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", SECRET)
     from app.main import get_current_tenant
     token = make_token()
     assert get_current_tenant(f"Bearer {token}") == "default"
 
 
-def test_tenant_claim_overrides_default():
+def test_tenant_claim_overrides_default(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", SECRET)
     from app.main import get_current_tenant
     token = make_token(tenant="acme")
     assert get_current_tenant(f"Bearer {token}") == "acme"

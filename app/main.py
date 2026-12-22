@@ -10,6 +10,7 @@ import jwt
 import redis
 from fastapi import Depends, FastAPI, Header, HTTPException, Security
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.security import HTTPBearer
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
@@ -25,7 +26,13 @@ from app.tracing import current_traceparent, init_tracing, tracer
 from app.ui import render_page
 from app.ui import router as ui_router
 
+logger = logging.getLogger(__name__)
+
 JWT_ALGORITHM = "HS256"
+JWT_ISSUER = os.getenv("JWT_ISSUER")
+JWT_AUDIENCE = os.getenv("JWT_AUDIENCE")
+if os.getenv("ENV", "dev").lower() == "prod" and (not JWT_ISSUER or not JWT_AUDIENCE):
+    raise RuntimeError("ENV=prod requires JWT_ISSUER and JWT_AUDIENCE to be set (non-empty)")
 
 _SENTINEL_NAME = os.getenv("REDIS_SENTINEL_NAME", "mymaster")
 _sentinel_client = None
@@ -71,7 +78,13 @@ def get_current_payload(authorization: str | None = Header(None)):
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(401, "missing bearer token")
     try:
-        payload = jwt.decode(authorization[len("Bearer "):], _jwt_secret(), algorithms=[JWT_ALGORITHM])
+        payload = jwt.decode(
+            authorization[len("Bearer "):],
+            _jwt_secret(),
+            algorithms=[JWT_ALGORITHM],
+            issuer=JWT_ISSUER if JWT_ISSUER else None,
+            audience=JWT_AUDIENCE if JWT_AUDIENCE else None,
+        )
         if not payload.get("sub"):
             raise HTTPException(401, "invalid token: missing sub")
         return payload
@@ -98,10 +111,10 @@ for _attempt in range(30):
         Base.metadata.create_all(engine)
         break
     except Exception as exc:
-        logging.getLogger(__name__).warning("create_all attempt %d failed: %s", _attempt + 1, exc)
+        logger.warning("create_all attempt %d failed: %s", _attempt + 1, exc)
         time.sleep(2)
 else:
-    logging.getLogger(__name__).warning("create_all: skipping (DB not reachable yet)")
+    logger.warning("create_all: DB not reachable after 30 attempts; skipping (will retry at request time)")
 TestingSessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
 
@@ -137,6 +150,17 @@ _bearer_scheme = HTTPBearer(auto_error=False, description="HS256 JWT bearer toke
 _v1_dependencies = [Security(_bearer_scheme)]
 
 app = FastAPI(title="Crypto Ledger API", strict_content_type=False)
+
+# CORS: env-configurable. Empty/unset CORS_ORIGINS => same-origin only (no cross-origin headers).
+_cors_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+if _cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_cors_origins,
+        allow_credentials=("*" not in _cors_origins),
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "Traceparent"],
+    )
 
 
 _orig_openapi = app.openapi
@@ -215,10 +239,10 @@ async def rate_limit(request, call_next):
     try:
         auth = request.headers.get("authorization")
         if auth and auth.startswith("Bearer "):
-            payload = jwt.decode(auth[len("Bearer "):], _jwt_secret(), algorithms=[JWT_ALGORITHM])
+            payload = jwt.decode(auth[len("Bearer "):], _jwt_secret(), algorithms=[JWT_ALGORITHM], issuer=JWT_ISSUER if JWT_ISSUER else None, audience=JWT_AUDIENCE if JWT_AUDIENCE else None)
             tenant = payload.get("tenant_id", "default")
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.info("rate-limit token decode failed, using default tenant: %s", exc)
     try:
         result = _rate_limiter.check(tenant)
     except redis.RedisError:
@@ -475,7 +499,8 @@ def reconcile_onchain(
         try:
             from app.onchain import LedgerVaultClient
             live_onchain = LedgerVaultClient(rpc_url, auto_deploy=False).vault_state()
-        except Exception:
+        except Exception as exc:
+            logger.warning("live onchain state unavailable, falling back to settled rows: %s", exc)
             live_onchain = None
     # Reconcile against live on-chain totals when available.
     if live_onchain:

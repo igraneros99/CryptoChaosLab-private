@@ -133,6 +133,7 @@ def _live_probes(dry_run: bool) -> dict:
                 out["reconcile_drift"] = r.json().get("onchain_drift") if r.status_code == 200 else None
                 out["reconcile_status"] = r.status_code
             out["reconcile_latency_seconds"] = round(time.time() - start, 3)
+            out["rpo_seconds"] = out["reconcile_latency_seconds"]
         except Exception as exc:
             out["reconcile_drift"] = None
             out["reconcile_error"] = str(exc)
@@ -193,6 +194,9 @@ def main() -> int:
 
     ts = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     arts = gather_artifacts(args.dry_run)
+    if args.dry_run:
+        arts["rto_seconds"] = None
+        arts["rpo_seconds"] = None
 
     live = None if args.dry_run else _live_probes(False)
     phases = [run_phase(p["name"], args.dry_run, live) for p in PHASES]
@@ -208,6 +212,8 @@ def main() -> int:
         rto_live = live.get("rto_seconds")
         if arts["rto_seconds"] is None:
             arts["rto_seconds"] = rto_live
+        if arts["rpo_seconds"] is None:
+            arts["rpo_seconds"] = live.get("rpo_seconds")
         error_rate = arts["error_rate"] if arts["error_rate"] is not None else 0.0
     else:
         sum_ok = True
@@ -235,6 +241,9 @@ def main() -> int:
             "policy_pass": policy_pass,
             "rto_observed": arts["rto_seconds"] is not None,
             "rpo_observed": arts["rpo_seconds"] is not None,
+            "rto_rpo_observed": (not args.dry_run) and arts["rto_seconds"] is not None and arts["rpo_seconds"] is not None,
+            "observed": not args.dry_run,
+            "mode": "dry-run" if args.dry_run else "live",
             "all_passed": sum_ok and drift_ok and policy_pass,
         },
     }
