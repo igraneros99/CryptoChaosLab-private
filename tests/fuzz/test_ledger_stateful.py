@@ -14,7 +14,8 @@ from __future__ import annotations
 import uuid
 from decimal import Decimal
 
-from hypothesis import HealthCheck, settings, strategies as st
+from hypothesis import HealthCheck, settings
+from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, invariant, rule
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
