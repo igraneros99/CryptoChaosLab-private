@@ -1,96 +1,111 @@
-# CryptoChaosLab — Cloud-Native HA & Chaos Engineering Lab (v9.0.0 Forensic Audit & Hardening)
+# CryptoChaosLab
 
-Double-entry crypto custody ledger on a multi-node `kind` Kubernetes cluster: FastAPI API + worker with Transactional Outbox, PostgreSQL (`StatefulSet` PVC) fronted by PgBouncer, KEDA-scaled worker on Redis (`settlement_queue`), on-chain EVM settlement/reorg via Foundry Anvil (`LedgerVault.sol`), offensive SecOps (OWASP ZAP, blackhat QA, Kyverno/OPA policy-as-code, Cosign), automated GameDay resilience scorecard, and ArgoCD GitOps with Sealed Secrets — all gated by `make test-all`, `make test-fuzz`, `ruff check .`, `helm lint`, and `make gameday`.
+Cloud-native, GitOps-driven **double-entry crypto custody ledger** on a local Kubernetes (`kind`) cluster.
+FastAPI + PostgreSQL + Redis/KEDA + Argo Rollouts + Chaos Mesh + ArgoCD + Foundry Anvil + Azurite + OpenTelemetry/Tempo — gated by pytest (unit/functional/BDD/fuzz/SecOps/UI) and a GitHub Actions pipeline.
 
 ## Architecture
 
 ```mermaid
 flowchart TB
-  UI[Client / UI<br/>http://localhost:8088/ui/mission-control] --> API[crypto-ledger-api<br/>Argo Rollouts canary<br/>FastAPI :8088]
-  API --> PG[PostgreSQL StatefulSet PVC<br/>+ PgBouncer ]
+  UI[Client / Mission Control :8088] --> API[crypto-ledger-api<br/>FastAPI :8000 / Argo Rollouts canary]
+  API --> PG[(PostgreSQL 16 StatefulSet<br/>+ PgBouncer)]
   API --> OUTBOX[outbox_events]
   OUTBOX --> RELAY[Outbox relay<br/>SELECT FOR UPDATE SKIP LOCKED]
-  RELAY --> REDIS[Redis Sentinel<br/>settlement_queue]
+  RELAY --> REDIS[Redis Sentinel 3x<br/>mymaster]
   REDIS --> WORKER[crypto-ledger-worker<br/>KEDA ScaledObject 1..6]
-  WORKER --> ANVIL[Foundry Anvil<br/>LedgerVault.sol<br/>:8545]
-  WORKER --> AZ[Azurite audit-snapshots<br/>:10000]
-  API --> OTLP[Grafana Tempo OTLP<br/>:4318]
+  WORKER --> ANVIL[Foundry Anvil :8545<br/>LedgerVault.sol]
+  WORKER --> AZ[Azurite :10000<br/>audit-snapshots]
+  API --> OTLP[Grafana Tempo OTLP :4318]
   WORKER --> OTLP
   PROM[Prometheus :9090] -.scrape.- API
   GRAF[Grafana :3000] -.datasource.- PROM
   GRAF -.datasource.- OTLP
   ARGO[ArgoCD :8090] -.GitOps sync.- ALL[cryptochaoslab namespace]
-  ARGO -.applies.- POLICY[Kyverno / OPA policies]
   SEAL[Sealed Secrets] -.encrypt.- ARGO
+  POLICY[Kyverno / OPA policies] -.gate.- ALL
 ```
 
-## Quickstart & Commands
+## Quickstart & Makefile commands
 
 | Command | What it proves |
 |---|---|
-| `make up` | OpenTofu: kind multi-node cluster (`kind-cryptochaoslab`) + namespace (alias for `k8s-up`) |
-| `make test-all` | Full pytest suite (unit/functional/bdd/ui) + Allure sync |
+| `make up` | OpenTofu kind multi-node cluster (`kind-cryptochaoslab`) + namespace |
+| `make k8s-deploy` | Helm install/upgrade `charts/crypto-ledger` |
+| `make k8s-health` | All pods Ready |
+| `make test-all` | Full pytest suite (~29 tests) + Allure sync |
 | `make test-fuzz` | Schemathesis stateful fuzzing (zero 5xx / SUM(amount)==0) |
-| `make gameday` | Automated GameDay → Resilience Scorecard |
-| `python3 scripts/check_policies.py` | Kyverno/OPA policy fixtures + Gatekeeper validation |
+| `make k8s-test-keda` | KEDA scale-out >1 and scale-in to 1 on queue drain |
+| `make k8s-chaos-suite` | NetworkChaos + PodChaos + k6 SLO assertions |
+| `make gitops-drill` | ArgoCD self-heal / prune / sync-wave proof |
+| `make gameday` | Resilience Scorecard (`scripts/gameday.py`) |
+| `make k8s-ci-pipeline` | lint → health → KEDA → chaos → BDD → ZAP → report |
 
-## Resilience Scorecard (live (`gameday-live.yml`, with `chaos_pod_kill`/`canary_probe` validated in dedicated workflows), from `chaos/out/gameday_scorecard.json`)
+## GitHub Actions workflows (7)
+
+| Workflow | Trigger | Inputs | What it proves |
+|---|---|---|---|
+| `ci.yml` | push/PR to `main`, `feat/**` (paths-filtered) | — | ruff + pytest (unit/tenant/fuzz/secops/onchain/reconcile/bdd) + Playwright UI + helm lint + GHCR image build/SBOM/Cosign/Trivy + ephemeral kind ArgoCD sync + live drill + SUM(amount)==0 + onchain drift=0 |
+| `gameday.yml` | `workflow_dispatch` | `mode` (full/dry-run), `zap_mode` (baseline/active) | FastAPI boot + SecOps pytest + OpenAPI security + OWASP ZAP + policy check + `gameday.py --dry-run` |
+| `gameday-live.yml` | `workflow_dispatch` | — | Ephemeral kind + Helm install + **live** `gameday.py` (no `--dry-run`) + scorecard artifact |
+| `infra-drills.yml` | `workflow_dispatch` | `drill`: evm-reorg / sealed-secrets / chaos | Real kubeseal encrypt/decrypt; Anvil 3-block reorg + rpc-fault; Chaos Mesh + k6 MTTR/RTO |
+| `kyverno-admission.yml` | `workflow_dispatch` | — | Kyverno 3.2.8 on ephemeral kind; deny root/privileged/read-only-root; allow compliant pods |
+| `rollout-drill.yml` | `workflow_dispatch` | — | Argo Rollouts baseline Healthy + canary patch/progression + rollback/abort drill (analysis disabled) |
+| `chaos-mesh.yml` | `workflow_dispatch` + weekly cron (Mon 06:00 UTC) | — | single `PodChaos` pod-kill on `api`; recovery < 60s; `chaos_mesh_gate.json` artifact |
+
+## Resilience Scorecard (dry-run, `chaos/out/gameday_scorecard.md`)
 
 | Metric | Result |
 |---|---|
-| SUM(amount) == 0 | ✅ true |
-| onchain_drift == 0 | ✅ true |
-| Policy checks | ✅ pass |
-| RTO observed | ⚠️ live (`gameday-live.yml`, with `chaos_pod_kill`/`canary_probe` validated in dedicated workflows) (null) |
-| RPO observed | ⚠️ live (`gameday-live.yml`, with `chaos_pod_kill`/`canary_probe` validated in dedicated workflows) (null) |
+| SUM(amount) == 0 | ✅ PASS |
+| onchain_drift == 0 | ✅ PASS (0.0) |
+| Policy enforcement | ✅ PASS |
+| RTO / RPO | ⚠️ null (reconciliation-lag proxy, not a real backup/restore) |
 | Error rate | 0.0 |
-| All passed | ✅ true |
 
-## Key engineering highlights (v1 → v8.0)
+Live scorecard (`chaos/out/gameday_scorecard.json`, run 51166197986, 2026-12-22T20:51:33Z): `k6_load_spike` **pass** (health=True, rto_seconds=0.009, api=http://127.0.0.1:8088); `evm_reorg` **pass** (reconcile onchain_drift=0, latency=0.493); `secops_checks` **pass** (policy_pass=True, sum_amount_ok=True); `chaos_pod_kill` **skipped** (chaos artifact not yet collected); `canary_probe` **skipped** (canary artifact not yet collected). `rpo_seconds` = 0.493 (reconciliation-lag proxy, not a real backup/restore); `zap_findings` = **null** (ZAP runs in `gameday.yml`/SecOps). `rto_seconds` here is the k6 spike proxy only — real **RTO** (`recovery_seconds`, gate `< 60s`) is measured in `chaos-mesh.yml` (and MTTR/RTO in `infra-drills.yml` `drill=chaos`), while **RPO** remains **null** (reconciliation-lag proxy; no real WAL/cross-region DB backup/restore drill).
 
-- **v1–v3:** Docker Compose → kind/OpenTofu → ArgoCD GitOps + Sealed Secrets + Headlamp + Supply Chain CI (GHCR, SBOM, Cosign, Trivy).
-- **v3.1:** Legacy layer pruned; live GitOps drill (self-heal, prune, sync waves).
-- **v4.0:** Transactional Outbox + OTel/Tempo + Schemathesis fuzzing + outbox chaos.
-- **v5.0:** Argo Rollouts canary/bluegreen + multi-tenancy + Redis Lua rate limiting.
-- **v6.0:** On-chain settlement (Foundry Anvil, `LedgerVault.sol`) + reorg drill (`evm_snapshot`/`evm_revert`).
-- **v7.0:** Offensive SecOps blackhat QA (JWT confusion, replay, IDOR/BOLA, fuzz), Kyverno/OPA policy-as-code, OWASP ZAP, automated GameDay orchestrator.
-- **v7.3:** Final packaging — polished README, architecture guide, CI gating, `make up` alias.
-- **v9.0:** Forensic audit remediation — NetworkPolicy default-deny hardening, CI/CD hygiene (pinned actions, concurrency/paths), App hardening (CORS, JWT iss/aud, explicit logging), securityContext + probes, Prometheus alerts + Tempo panel, pyproject ruff config, dead-weight cleanup.
-- **v8.0:** Zero-mock live proof — NetworkPolicy default-deny, real Kyverno admission test, Argo Rollouts canary/rollback drill, parameterized infra drills (evm-reorg / sealed-secrets / chaos), and live GameDay workflow (no `--live (`gameday-live.yml`, with `chaos_pod_kill`/`canary_probe` validated in dedicated workflows)`). See `V8_AUDIT_REPORT.md`.
+## Honest limitations / out of scope
 
-## GitHub Actions workflows (all 6 real workflows)
-
-`.github/workflows/`: `ci.yml`, `gameday-live.yml`, `gameday.yml`, `infra-drills.yml`, `kyverno-admission.yml`, `rollout-drill.yml`.
-
-- 🔗 `V8_AUDIT_REPORT.md` — v8.0.0 run IDs and green conclusions
-- 🔗 `TEST_EXECUTION_REPORT.md` — full test execution evidence
-
-## v8.0.0 live proof
-
-All v8 workflows were triggered via `workflow_dispatch` and watched to green on `feat/v8-zero-mock`: Kyverno Admission, Rollout Drill, Infra Drills (evm-reorg / sealed-secrets / chaos), and GameDay Live. See `V8_AUDIT_REPORT.md` for run IDs and conclusions. Earlier attempts were failures/cancels; only the final green runs are listed there.
-
-## Endpoints
-
-| Service | URL / Port |
-|---|---|
-| UI / API | http://localhost:8088 |
-| Anvil EVM | http://crypto-ledger-evm:8545 |
-| Grafana | http://localhost:3000 |
-| Tempo OTLP | http://localhost:4318 |
-| Allure UI | http://localhost:5252 |
-| ArgoCD | http://localhost:8090 |
-| Azurite | http://localhost:10000/devstoreaccount1 |
+- RPO is a reconciliation-lag proxy — **no real WAL or cross-region backup** exists.
+- `rollout-drill.yml` disables canary analysis (`--set rollout.canary.analysis=false`) to stay within ephemeral-runner limits.
+- `chaos-mesh.yml` runs a **single** `PodChaos` (`pod-kill` on `api`) to stay within free runner limits.
+- `gameday.py` distinguishes `dry-run` (placeholders) vs `live` (reads real artifacts from `chaos/out/`).
+- `gameday.py` is best-effort: phases degrade gracefully when artifacts are absent.
+- No real multi-region, no production HA/DR, no TLS, single-cluster `kind`.
 
 ## Repo layout
 
 ```
+app/        FastAPI app (main, ledger, relay, worker, onchain, tracing, ratelimit, ui, models, storage)
+charts/     crypto-ledger Helm chart (v9.0.0 tag) + headlamp chart
+contracts/  LedgerVault.sol (Foundry)
+gitops/     ArgoCD app manifests + Kyverno/OPA policies
 infra/      OpenTofu kind cluster + namespace
-charts/     crypto-ledger Helm chart (values.yaml, templates)
-app/        FastAPI ledger (main.py, ledger.py, relay.py, worker.py, onchain.py, tracing.py, ratelimit.py, ui.py)
-contracts/  LedgerVault.sol
-chaos/      k6, chaos suites, evm_reorg_drill.py, zap_scan.sh, out/
-gitops/     ArgoCD apps, Kyverno/OPA policies
-scripts/    gameday.py, check_policies.py, ci pipeline helpers
-tests/      unit/, functional/, bdd/ (Gherkin + POM), fuzz/, secops/, ui/
-.github/    ci.yml, gameday.yml, gameday-live.yml, infra-drills.yml, kyverno-admission.yml, rollout-drill.yml
+chaos/      k6, Chaos Mesh YAMLs, drills, zap_scan, out/
+scripts/    gameday.py, check_slos.py, check_policies.py, gitops/rollout/kyverno drills
+tests/      unit/ functional/ tenant/ bdd/ fuzz/ secops/ ui/
+docs/       ARCHITECTURE.md, STUDY_GUIDE.md, archive/ (historical reports)
+.github/    7 workflows
 ```
+
+## Local endpoints
+
+| Service | URL / Port |
+|---|---|
+| API / UI (Mission Control) | http://localhost:8088 |
+| Grafana | http://localhost:3000 |
+| Tempo OTLP | http://localhost:4318 |
+| Allure UI / API | http://localhost:5252 / http://localhost:5050 |
+| ArgoCD | http://localhost:8090 |
+| Headlamp | http://localhost:4466 |
+| Azurite | http://localhost:10000/devstoreaccount1 |
+| Prometheus | http://localhost:9090 |
+| Anvil EVM | crypto-ledger-evm:8545 |
+
+## Docs
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — deep-dive system design
+- [`docs/STUDY_GUIDE.md`](docs/STUDY_GUIDE.md) — plain-language hands-on guide
+- [`docs/archive/V8_AUDIT_REPORT.md`](docs/archive/V8_AUDIT_REPORT.md) — v8 live proof run IDs
+- [`docs/archive/TEST_EXECUTION_REPORT.md`](docs/archive/TEST_EXECUTION_REPORT.md) — historical test evidence
+- [`docs/archive/ARCHITECTURE_GUIDE.md`](docs/archive/ARCHITECTURE_GUIDE.md) — v7.3.0 architecture guide
